@@ -52,6 +52,10 @@ return [
 
     'expiration' => 60 * 24 * 30,
 
+    // Menit sejak token terakhir dipakai sebelum ditolak, supaya perangkat yang ditinggal tanpa logout
+    // tidak tetap masuk sampai 30 hari. Dibaca callback di AppServiceProvider.
+    'batas_tidak_dipakai' => 60 * 24,
+
     /*
     |--------------------------------------------------------------------------
     | Routes

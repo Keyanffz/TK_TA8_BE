@@ -20,6 +20,8 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\Validator as ValidatorLaravel;
+use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -55,6 +57,11 @@ class AppServiceProvider extends ServiceProvider
         );
 
         Password::defaults(fn () => Password::min(self::PANJANG_MINIMAL_PASSWORD)->letters()->numbers());
+
+        Sanctum::authenticateAccessTokensUsing(
+            fn (PersonalAccessToken $token, bool $sah): bool => $sah
+                && ($token->last_used_at ?? $token->created_at)->gt(now()->subMinutes((int) config('sanctum.batas_tidak_dipakai'))),
+        );
 
         // Tanpa ini, Resource yang relasinya di-eager load ditulis `allOf: [$ref, { required: [...] }]`, dan
         // openapi-typescript menerjemahkan bagian kedua menjadi `Record<string, never>` sehingga semua field

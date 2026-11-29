@@ -23,6 +23,24 @@ it('menolak token milik akun yang sudah dinonaktifkan', function () {
         ->assertJsonPath('code', 'ACCOUNT_INACTIVE');
 });
 
+it('menolak token yang tidak dipakai lebih dari satu hari walau belum 30 hari', function () {
+    $guru = buatGuru();
+    $token = $guru->user->createToken('web')->plainTextToken;
+
+    $this->travel(23)->hours();
+    $this->withToken($token)->getJson('/api/v1/auth/me')->assertOk();
+
+    $this->travel(23)->hours();
+    $this->app['auth']->forgetGuards();
+    $this->withToken($token)->getJson('/api/v1/auth/me')->assertOk();
+
+    $this->travel(25)->hours();
+    $this->app['auth']->forgetGuards();
+    $this->withToken($token)->getJson('/api/v1/auth/me')
+        ->assertUnauthorized()
+        ->assertJsonPath('code', 'UNAUTHENTICATED');
+});
+
 it('logout hanya mencabut token yang sedang dipakai', function () {
     $guru = buatGuru();
     $tokenWeb = $guru->user->createToken('web')->plainTextToken;
