@@ -799,7 +799,7 @@ Middleware:
 
 ## Auth dan akun
 
-- Token Sanctum dikirim sebagai `Authorization: Bearer`, berlaku 30 hari, nama token = `perangkat` (`web` | `mobile`). Logout mencabut token yang sedang dipakai; ganti password mencabut token lain; reset password dan penonaktifan akun mencabut semua token.
+- Token Sanctum dikirim sebagai `Authorization: Bearer`, berlaku 30 hari sejak login dan ditolak setelah 1 hari tidak dipakai (`sanctum.batas_tidak_dipakai`, callback `Sanctum::authenticateAccessTokensUsing` di `AppServiceProvider`), nama token = `perangkat` (`web` | `mobile`). Logout mencabut token yang sedang dipakai; ganti password mencabut token lain; reset password dan penonaktifan akun mencabut semua token.
 - Login Google (`POST /auth/staff/google`) untuk guru dan Kepala Sekolah: `AuthService::loginGoogle()` memakai `GoogleIdTokenVerifier`, mencocokkan email dari token dengan akun yang ada (tidak pernah membuat akun), menyimpan `users.google_sub` saat login pertama, dan menolak akun Google lain dengan email yang sama. Guru hanya bisa login dengan cara ini.
 - Login password (`POST /auth/staff/login`) hanya untuk Kepala Sekolah. Email tidak terdaftar, password salah, akun guru, dan akun wali murid mendapat pesan yang sama ("Email atau password salah."). Status akun baru dicek setelah password benar.
 - Login wali (`POST /auth/wali/login`) dengan NIS anak sebagai username (dinormalkan ke huruf besar tanpa spasi). NIS tidak terdaftar, password salah, dan akun bukan wali mendapat pesan yang sama ("NIS atau password salah."). Status dicek setelah password benar. Akun wali tidak punya email.
@@ -1049,6 +1049,16 @@ Diambil selama Fase 3:
   Total 61 akun wali: 44 sudah dipakai, 10 wajib ganti password (`TA20250022`–`TA20250030` dan `TA20270001`), 7 nonaktif (`TA20250004`–`TA20250010`, akun otomatis adik yang ditambahkan ke akun kakaknya). Nama wali dan tanggal lahir anak lain diacak faker setiap seeding. Token Tinker untuk wali tidak diperlukan lagi.
 
 ## Changelog
+
+### Sesi berakhir setelah 1 hari tidak dipakai (`main`, belum commit)
+
+Laporan pemilik repo: perangkat yang ditinggal tanpa logout tetap masuk seminggu kemudian, karena token hanya kedaluwarsa 30 hari sejak dibuat. Pemilik repo memilih batas 1 hari tidak dipakai untuk semua role.
+
+- `config/sanctum.php`: kunci `batas_tidak_dipakai` (menit, 1 hari).
+- `app/Providers/AppServiceProvider.php`: `Sanctum::authenticateAccessTokensUsing()` menolak token yang `last_used_at` (atau `created_at`) lebih lama dari batas itu. Guard Sanctum memperbarui `last_used_at` di setiap request yang sah, jadi pemakaian rutin memperpanjang sesi; batas 30 hari sejak login tetap.
+- `tests/Feature/Auth/SesiDanProfilTest.php`: token tetap sah kalau dipakai tiap 23 jam walau sudah lewat 1 hari sejak login, ditolak setelah 25 jam tidak dipakai.
+- `PROMPT_BE_TK.md`: aturan token.
+- Test: 1306 lolos (paralel, SQLite), Pint, PHPStan, check:slop. Uji curl ke `artisan serve` (database dev, token uji dicabut): token terakhir dipakai 2 hari lalu 401, token baru 200.
 
 ### Formulir data murid sesuai formulir resmi sekolah (branch `be/formulir-murid`)
 
