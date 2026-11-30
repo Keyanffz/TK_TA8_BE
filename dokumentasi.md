@@ -48,6 +48,7 @@ REST API untuk sistem informasi TK Tarbiyatul Athfal 8. Dipakai oleh frontend Ne
 | Nama peserta di log absensi dan teks onboarding A6 dari uji browser 14 November (branch `be/temuan-kecil-uji`; FE `fe/temuan-kecil-uji`) | Selesai, di-merge (PR #33; FE #39); test SQLite (1228 lolos), Pint, PHPStan, `check:slop`, log aktivitas dicek di browser |
 | NIS murid diisi Kepala Sekolah, akun wali dibuat saat NIS diisi (branch `be/nis-manual`) | Selesai bersama FE `fe/nis-manual`, menunggu review. Test SQLite dan MariaDB uji (1248 lolos), Pint, PHPStan, `check:slop`, migrate/rollback di database uji, ekspor `api.json`; lihat Changelog |
 | Formulir data murid sesuai formulir resmi sekolah, berkas fisik, pendaftar mengundurkan diri, wali melengkapi data (branch `be/formulir-murid`) | Fase 2 BE selesai, menunggu review; FE belum dikerjakan. Test SQLite dan MariaDB uji (1305 lolos), Pint, PHPStan, `check:slop`, migrate/rollback dan pemindahan data PPDB lama di database uji, uji curl endpoint baru; lihat Changelog |
+| Perbaikan hasil audit keamanan (branch `be/perbaikan-audit-keamanan`) | Selesai, test SQLite dan MariaDB uji (1321 lolos), Pint, PHPStan, `check:slop`, ekspor `api.json`; menunggu review |
 
 Endpoint yang sudah ada (prefix `/api/v1`):
 
@@ -93,6 +94,20 @@ Command (bisa dijalankan manual, semua punya `--dry-run`): `tagihan:generate [--
 ## Keputusan menunggu review
 
 Keputusan yang diambil saat pengerjaan dan belum disetujui pemilik repo. Mohon ditinjau; yang tidak disetujui akan diubah.
+
+### Perbaikan hasil audit keamanan (branch `be/perbaikan-audit-keamanan`)
+
+Audit keamanan 29–30 November (skill security-audit, test di sandbox dengan data dummy) menemukan enam masalah yang bisa dibuktikan. Keputusan pemilik repo: batas gagal login per akun (password awal tetap tanggal lahir anak), tambah anak ditolak kalau anak sudah punya akun wali aktif, dan endpoint baru agar Kepala Sekolah bisa menautkan wali kedua.
+
+1. **Login wali**: selain 5/menit per NIS+IP dan 20/menit per IP, login gagal (422) dihitung per NIS tanpa IP: maks 10 per jam dan 30 per hari. Sebelumnya password awal (tanggal lahir, beberapa ratus kemungkinan) bisa ditebak dalam 1–4 jam dari satu IP, lalu password diganti dan wali asli terkunci. Login yang berhasil tidak dihitung. Efek samping: saat satu NIS sedang ditebak, wali aslinya juga tertahan sampai batas jam atau hari lewat.
+2. **Tambah anak**: ditolak (422 `BUSINESS_RULE`) kalau anak itu sudah punya akun wali aktif yang password awalnya sudah diganti; NIS dan tanggal lahir bukan rahasia, jadi sebelumnya wali lain bisa menautkan anak keluarga lain dan membuka NIK, alamat, data kesehatan, dan kontak orang tuanya. Akun otomatis yang belum dipakai tetap dinonaktifkan seperti sebelumnya. Tambahan batas: 10 percobaan gagal per hari per NIS dari akun mana pun.
+3. **`POST /murid/{id}/wali`** (SA, baru) `{ wali_murid_id, hubungan }`: menautkan akun wali yang sudah ada sebagai wali kedua (ayah dan ibu dengan akun masing-masing). Jadi kontak utama kalau murid belum punya wali. Sudah tertaut → 422 `BUSINESS_RULE`. Dicatat di log aktivitas `wali` event `tertaut`. Tombol di FE belum dibuat.
+4. **Ekspor Excel**: semua ekspor memakai value binder `App\Support\SelTeks` (`config/excel.php`), yang menyimpan teks berawalan `=` sebagai teks. Sebelumnya nama anak dari PPDB publik seperti `=HYPERLINK(...)` menjadi rumus di template NIS yang diunduh Kepala Sekolah, tepat di sebelah kolom tanggal lahir.
+5. **`PUT /pengaturan`**: respons untuk guru hanya berisi grup yang ia kirim; Kepala Sekolah tetap menerima semua grup. Sebelumnya guru dengan izin konten website menerima pengaturan absensi dan PPDB yang ditolak di `GET`.
+6. **Path gambar pengaturan** harus berbentuk `pengaturan/<nama>.jpg` (huruf, angka, `_`, `-`). Sebelumnya `pengaturan/../guru/x.jpg` lolos karena Flysystem menormalkan `..`, dan saat gambar diganti file lama (foto guru, avatar) ikut terhapus.
+7. **Ganti email guru** mencabut semua token, sama seperti reset tautan Google.
+
+Belum dikerjakan dan perlu dicek di server: nginx (penerusan `X-Forwarded-For` ke limiter), versi GD di image produksi (decode gambar tanpa batas piksel), header keamanan. Laporan lengkap ada di luar repo (`~/security-audit-skill/TK_TA8/run-1/`).
 
 ### Formulir data murid (branch `be/formulir-murid`)
 
