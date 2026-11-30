@@ -60,17 +60,41 @@ it('menautkan adik dan menonaktifkan akun otomatisnya yang belum dipakai', funct
     $this->getJson('/api/v1/auth/me')->assertJsonCount(2, 'data.wali_murid.anak');
 });
 
-it('tetap menautkan akun lain kalau akun otomatis anak itu sudah dipakai', function () {
+it('menolak menautkan sendiri anak yang sudah punya akun wali aktif', function () {
     $this->akunAdik->user->update(['wajib_ganti_password' => false, 'password' => 'ayahKirana22']);
 
     tambahAnak($this, $this->wali)
-        ->assertOk()
-        ->assertJsonPath('data.is_kontak_utama', false);
+        ->assertStatus(422)
+        ->assertJsonPath('code', 'BUSINESS_RULE')
+        ->assertJsonPath('message', 'Kirana sudah punya akun wali yang aktif. Minta Kepala Sekolah menautkan akun Anda ke anak ini.');
 
-    expect($this->adik->waliMurid()->count())->toBe(2)
+    expect($this->adik->waliMurid()->count())->toBe(1)
         ->and($this->akunAdik->user->fresh()?->status)->toBe(StatusAkun::Aktif);
 
-    Notification::assertSentTo($this->akunAdik->user, AnakTertautNotification::class);
+    Notification::assertNothingSent();
+});
+
+it('tetap menautkan kalau akun wali anak itu yang sudah dipakai sedang nonaktif', function () {
+    $this->akunAdik->user->update(['wajib_ganti_password' => false, 'password' => 'ayahKirana22', 'status' => StatusAkun::Nonaktif]);
+
+    tambahAnak($this, $this->wali)->assertOk();
+
+    expect($this->adik->waliMurid()->count())->toBe(2);
+});
+
+it('membatasi 10 percobaan tambah anak gagal per hari untuk satu NIS dari akun mana pun', function () {
+    $this->freezeTime();
+
+    foreach (range(1, 10) as $ke) {
+        $penebak = WaliMurid::factory()->create();
+        tambahAnak($this, $penebak, ['tanggal_lahir' => sprintf('2022-01-%02d', $ke)])->assertStatus(422);
+    }
+
+    tambahAnak($this, $this->wali)->assertTooManyRequests();
+    tambahAnak($this, $this->wali, ['nis' => 'TA20269999'])->assertStatus(422);
+
+    $this->travel(1)->day();
+    tambahAnak($this, $this->wali)->assertOk();
 });
 
 it('tidak menonaktifkan akun otomatis yang juga tertaut ke anak lain', function () {

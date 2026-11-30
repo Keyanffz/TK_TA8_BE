@@ -6,11 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\BerkasFisikRequest;
 use App\Http\Requests\Murid\DaftarMuridRequest;
 use App\Http\Requests\Murid\SimpanMuridRequest;
+use App\Http\Requests\Murid\TautkanWaliRequest;
 use App\Http\Requests\Murid\UbahTautanWaliRequest;
 use App\Http\Resources\MuridDetailResource;
 use App\Http\Resources\MuridResource;
 use App\Models\Murid;
 use App\Models\User;
+use App\Models\WaliMurid;
 use App\Services\BerkasFisikService;
 use App\Services\KartuAkunService;
 use App\Services\MuridService;
@@ -135,6 +137,20 @@ class MuridController extends Controller
         $murid = Murid::query()->findOrFail($id);
 
         return $kartuAkun->buat($murid)->download($kartuAkun->namaFile($murid));
+    }
+
+    /**
+     * Menautkan akun wali yang sudah ada ke murid ini. Dipakai untuk wali kedua (misalnya ayah dan ibu) karena wali
+     * tidak bisa menautkan sendiri anak yang sudah punya akun wali aktif. Wali ini menjadi kontak utama kalau murid
+     * belum punya wali lain. Sudah tertaut → 422 `BUSINESS_RULE`.
+     */
+    public function tautkanWali(TautkanWaliRequest $request, int $id, #[CurrentUser] User $kepalaSekolah): JsonResponse
+    {
+        $murid = Murid::query()->findOrFail($id);
+        $wali = WaliMurid::query()->with('user')->findOrFail($request->integer('wali_murid_id'));
+        $this->muridService->tautkanWali($murid, $wali, $request->hubungan(), $kepalaSekolah);
+
+        return ApiResponse::success(new MuridDetailResource($murid->muatDetail()), "{$wali->user->name} tertaut ke {$murid->nama_panggilan}.");
     }
 
     /**

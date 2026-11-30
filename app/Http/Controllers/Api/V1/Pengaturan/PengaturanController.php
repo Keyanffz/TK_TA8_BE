@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Pengaturan;
 
+use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Pengaturan\DaftarPengaturanRequest;
 use App\Http\Requests\Pengaturan\SimpanPengaturanRequest;
@@ -37,14 +38,19 @@ class PengaturanController extends Controller
      * field `*_url` diabaikan. `ppdb.dibuka = true` ditolak kalau `ppdb.tahun_ajaran_id` belum diisi.
      *
      * Guru dengan izin kelola konten website hanya boleh mengirim kunci grup `profil`, `landing`, dan `beranda`;
-     * kunci grup lain (aturan tagihan, PPDB, absensi) membuat seluruh permintaan ditolak 403.
+     * kunci grup lain (aturan tagihan, PPDB, absensi) membuat seluruh permintaan ditolak 403. Respons untuk Kepala
+     * Sekolah berisi semua grup; untuk guru hanya grup yang dikirim.
      */
     public function update(SimpanPengaturanRequest $request, #[CurrentUser] User $user): JsonResponse
     {
-        $this->pengaturan->pastikanBolehUbah($user, $request->items());
-        $this->pengaturan->simpan($request->items(), $user);
+        $items = $request->items();
+        $this->pengaturan->pastikanBolehUbah($user, $items);
+        $this->pengaturan->simpan($items, $user);
 
-        return ApiResponse::success($this->pengaturan->untukRespons(), 'Pengaturan tersimpan.');
+        // Guru hanya menerima kembali grup yang ia kirim; grup lain bisa berisi pengaturan khusus Kepala Sekolah.
+        $grup = $user->role === Role::SuperAdmin ? null : $this->pengaturan->grupDari($items);
+
+        return ApiResponse::success($this->pengaturan->untukRespons($grup), 'Pengaturan tersimpan.');
     }
 
     /**

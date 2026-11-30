@@ -116,6 +116,55 @@ it('membatasi login wali 20 kali per menit dari satu IP walau NIS-nya berbeda', 
         ->assertOk();
 });
 
+it('membatasi 10 login wali gagal per jam untuk satu NIS walau IP-nya berganti', function () {
+    $this->freezeTime();
+
+    foreach (range(1, 10) as $ke) {
+        $this->travel(61)->seconds();
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.'.$ke])
+            ->postJson('/api/v1/auth/wali/login', ['username' => 'TA20260007', 'password' => sprintf('%02d032021', $ke)])
+            ->assertStatus(422);
+    }
+
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])
+        ->postJson('/api/v1/auth/wali/login', ['username' => 'TA20260007', 'password' => '15032021'])
+        ->assertTooManyRequests();
+
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])
+        ->postJson('/api/v1/auth/wali/login', ['username' => 'TA20260008', 'password' => 'salahSalah1'])
+        ->assertStatus(422);
+
+    $this->travel(1)->hour();
+    $this->postJson('/api/v1/auth/wali/login', ['username' => 'TA20260007', 'password' => '15032021'])->assertOk();
+});
+
+it('tidak menghitung login wali yang berhasil ke batas gagal per NIS', function () {
+    $this->freezeTime();
+
+    foreach (range(1, 12) as $ke) {
+        $this->travel(61)->seconds();
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.'.$ke])
+            ->postJson('/api/v1/auth/wali/login', ['username' => 'TA20260007', 'password' => '15032021'])
+            ->assertOk();
+    }
+});
+
+it('membatasi 30 login wali gagal per hari untuk satu NIS', function () {
+    $this->freezeTime();
+
+    foreach (range(1, 30) as $ke) {
+        if ($ke % 10 === 1) {
+            $this->travel(61)->minutes();
+        }
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.'.$ke])
+            ->postJson('/api/v1/auth/wali/login', ['username' => 'TA20260007', 'password' => 'salahSalah1'])
+            ->assertStatus(422);
+    }
+
+    $this->travel(61)->minutes();
+    $this->postJson('/api/v1/auth/wali/login', ['username' => 'TA20260007', 'password' => '15032021'])->assertTooManyRequests();
+});
+
 it('membatasi akun yang wajib ganti password ke /auth/me, ganti password, dan logout', function () {
     $token = $this->user->createToken('web')->plainTextToken;
 
