@@ -71,6 +71,11 @@ class WaliMuridService
         if ($murid->waliMurid()->whereKey($wali->id)->exists()) {
             throw new BusinessRuleException("{$murid->nama_panggilan} sudah tertaut ke akun Anda.");
         }
+        // NIS dan tanggal lahir bukan rahasia (teman sekelas bisa tahu). Setelah akun wali anak ini dipakai, tautan
+        // baru hanya lewat Kepala Sekolah supaya orang lain tidak bisa mengaku sebagai wali dan membuka data anak.
+        if ($murid->waliMurid()->whereHas('user', fn ($user) => $user->where('status', StatusAkun::Aktif)->where('wajib_ganti_password', false))->exists()) {
+            throw new BusinessRuleException("{$murid->nama_panggilan} sudah punya akun wali yang aktif. Minta Kepala Sekolah menautkan akun Anda ke anak ini.");
+        }
 
         $waliLain = DB::transaction(function () use ($wali, $murid, $hubungan) {
             Murid::query()->lockForUpdate()->findOrFail($murid->id);

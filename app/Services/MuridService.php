@@ -9,6 +9,7 @@ use App\Models\Murid;
 use App\Models\MuridWali;
 use App\Models\OrangTua;
 use App\Models\User;
+use App\Models\WaliMurid;
 use App\Support\FormulirMurid;
 use App\Support\IsianKosong;
 use App\Support\KelengkapanFormulir;
@@ -163,6 +164,29 @@ class MuridService
 
             return $murid;
         });
+    }
+
+    /**
+     * Menautkan akun wali yang sudah ada ke murid ini (misalnya ayah dan ibu dengan akun masing-masing). Wali ini
+     * menjadi kontak utama kalau murid belum punya wali lain.
+     *
+     * @throws BusinessRuleException
+     */
+    public function tautkanWali(Murid $murid, WaliMurid $wali, Hubungan $hubungan, User $kepalaSekolah): void
+    {
+        DB::transaction(function () use ($murid, $wali, $hubungan): void {
+            Murid::query()->lockForUpdate()->findOrFail($murid->id);
+
+            if ($murid->waliMurid()->whereKey($wali->id)->exists()) {
+                throw new BusinessRuleException("{$wali->user->name} sudah tertaut ke {$murid->nama_panggilan}.");
+            }
+
+            $murid->waliMurid()->attach($wali, ['hubungan' => $hubungan, 'is_kontak_utama' => ! $murid->waliMurid()->exists()]);
+        });
+
+        activity('wali')->causedBy($kepalaSekolah)->performedOn($murid)->event('tertaut')
+            ->withProperties(['wali_murid_id' => $wali->id, 'hubungan' => $hubungan->value])
+            ->log("Menautkan {$wali->user->name} ke {$murid->nama_lengkap}");
     }
 
     /**

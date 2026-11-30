@@ -387,3 +387,32 @@ it('membuang cache pengaturan saat baris pengaturan diubah langsung', function (
 
     expect($service->nilai('keuangan.hari_pengingat'))->toBe(5);
 });
+
+it('menolak path gambar pengaturan yang keluar dari folder pengaturan', function (string $path) {
+    Storage::disk('public')->put('guru/korban.jpg', 'foto guru');
+
+    $this->actingAs($this->kepsek)->putJson('/api/v1/pengaturan', ['items' => ['profil.logo' => $path]])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('profil.logo');
+
+    expect(Storage::disk('public')->exists('guru/korban.jpg'))->toBeTrue();
+})->with([
+    'titik dua' => ['pengaturan/../guru/korban.jpg'],
+    'backslash' => ['pengaturan/..\\guru\\korban.jpg'],
+    'subfolder' => ['pengaturan/sub/korban.jpg'],
+]);
+
+it('hanya mengembalikan grup yang dikirim guru setelah menyimpan pengaturan', function () {
+    $guru = buatGuru();
+    $guru->izin()->create(['modul' => 'konten_website', 'level' => 'kelola']);
+
+    $data = $this->actingAs($guru->user)->putJson('/api/v1/pengaturan', ['items' => ['profil.visi' => 'Anak ceria dan mandiri.']])
+        ->assertOk()
+        ->json('data');
+
+    $grup = array_unique(array_map(fn (string $kunci): string => (string) strstr($kunci, '.', true), array_keys($data)));
+    expect(array_values($grup))->toBe(['profil']);
+
+    $semua = $this->actingAs($this->kepsek)->putJson('/api/v1/pengaturan', ['items' => ['profil.visi' => 'Anak ceria.']])->json('data');
+    expect(array_keys($semua))->toContain('absensi.radius_meter');
+});

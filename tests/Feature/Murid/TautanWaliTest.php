@@ -117,3 +117,53 @@ it('hanya Kepala Sekolah yang bisa melepas wali', function () {
 
     $this->actingAs($wali->user)->deleteJson("/api/v1/murid/{$murid->id}/wali/{$wali->id}")->assertForbidden();
 });
+
+it('menautkan akun wali yang sudah ada ke murid sebagai wali kedua', function () {
+    $murid = Murid::factory()->create(['nama_lengkap' => 'Bima Saputra', 'nama_panggilan' => 'Bima']);
+    $ayah = WaliMurid::factory()->create();
+    $ibu = WaliMurid::factory()->create();
+    $murid->waliMurid()->attach($ayah, ['hubungan' => Hubungan::Ayah, 'is_kontak_utama' => true]);
+
+    $this->actingAs($this->kepsek)->postJson("/api/v1/murid/{$murid->id}/wali", ['wali_murid_id' => $ibu->id, 'hubungan' => 'ibu'])
+        ->assertOk()
+        ->assertJsonPath('message', "{$ibu->user->name} tertaut ke Bima.");
+
+    $tautan = $murid->waliMurid()->whereKey($ibu->id)->sole()->pivot;
+    expect($tautan->hubungan)->toBe(Hubungan::Ibu)
+        ->and($tautan->is_kontak_utama)->toBeFalse();
+
+    $log = Activity::query()->where('log_name', 'wali')->where('event', 'tertaut')->sole();
+    expect($log->causer_id)->toBe($this->kepsek->id)
+        ->and($log->properties['wali_murid_id'])->toBe($ibu->id);
+});
+
+it('menjadikan wali yang ditautkan kontak utama kalau murid belum punya wali', function () {
+    $murid = Murid::factory()->create();
+    $wali = WaliMurid::factory()->create();
+
+    $this->actingAs($this->kepsek)->postJson("/api/v1/murid/{$murid->id}/wali", ['wali_murid_id' => $wali->id, 'hubungan' => 'wali'])->assertOk();
+
+    expect($murid->waliMurid()->sole()->pivot->is_kontak_utama)->toBeTrue();
+});
+
+it('menolak menautkan wali yang sudah tertaut dan memvalidasi isian', function () {
+    $murid = Murid::factory()->create(['nama_panggilan' => 'Bima']);
+    $wali = WaliMurid::factory()->create();
+    $murid->waliMurid()->attach($wali, ['hubungan' => Hubungan::Ayah, 'is_kontak_utama' => true]);
+
+    $this->actingAs($this->kepsek)->postJson("/api/v1/murid/{$murid->id}/wali", ['wali_murid_id' => $wali->id, 'hubungan' => 'ayah'])
+        ->assertStatus(422)
+        ->assertJsonPath('code', 'BUSINESS_RULE');
+
+    $this->postJson("/api/v1/murid/{$murid->id}/wali", ['wali_murid_id' => 999999, 'hubungan' => 'kakek'])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['wali_murid_id', 'hubungan']);
+});
+
+it('hanya Kepala Sekolah yang bisa menautkan wali', function () {
+    $murid = Murid::factory()->create();
+    $wali = WaliMurid::factory()->create();
+
+    $this->actingAs(buatGuru()->user)->postJson("/api/v1/murid/{$murid->id}/wali", ['wali_murid_id' => $wali->id, 'hubungan' => 'ibu'])->assertForbidden();
+    $this->actingAs($wali->user)->postJson("/api/v1/murid/{$murid->id}/wali", ['wali_murid_id' => $wali->id, 'hubungan' => 'ibu'])->assertForbidden();
+});

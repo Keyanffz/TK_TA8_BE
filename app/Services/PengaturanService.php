@@ -110,6 +110,17 @@ class PengaturanService
     }
 
     /**
+     * Grup dari kunci yang dikirim, misalnya `profil.visi` → `profil`.
+     *
+     * @param  array<string, mixed>  $items
+     * @return list<string>
+     */
+    public function grupDari(array $items): array
+    {
+        return array_values(array_unique(array_map(fn (string $kunci): string => (string) strstr($kunci.'.', '.', true), array_keys($items))));
+    }
+
+    /**
      * Setiap kunci diperiksa menurut grupnya; satu kunci yang tidak diizinkan menolak seluruh permintaan.
      *
      * @param  array<string, mixed>  $items
@@ -118,7 +129,7 @@ class PengaturanService
      */
     public function pastikanBolehUbah(User $user, array $items): void
     {
-        foreach (array_unique(array_map(fn (string $kunci): string => (string) strstr($kunci.'.', '.', true), array_keys($items))) as $grup) {
+        foreach ($this->grupDari($items) as $grup) {
             $this->pastikanIzin($user, ModulIzin::untukUbahPengaturan($grup), LevelIzin::Kelola);
         }
     }
@@ -569,7 +580,9 @@ class PengaturanService
 
     private function gambarAda(string $attribute, mixed $value, Closure $fail): void
     {
-        if (is_string($value) && (! str_starts_with($value, self::FOLDER_GAMBAR.'/') || ! Storage::disk(MediaService::DISK_PUBLIK)->exists($value))) {
+        // Satu nama file langsung di folder pengaturan, tanpa `..`, garis miring, atau backslash: Flysystem menormalkan
+        // `pengaturan/../guru/x.jpg` menjadi `guru/x.jpg`, dan gambar lama yang diganti nanti dihapus dari disk.
+        if (is_string($value) && (preg_match('#\A'.self::FOLDER_GAMBAR.'/[A-Za-z0-9_-]+\.jpg\z#', $value) !== 1 || ! Storage::disk(MediaService::DISK_PUBLIK)->exists($value))) {
             $fail('Gambar tidak ditemukan. Unggah gambar lewat POST /pengaturan/upload lalu kirim path-nya.');
         }
     }

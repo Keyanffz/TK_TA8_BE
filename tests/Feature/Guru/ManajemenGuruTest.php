@@ -170,6 +170,15 @@ it('melepas akun Google yang terikat saat email guru diganti', function () {
     expect($guru->user->fresh()?->google_sub)->toBeNull();
 });
 
+it('mencabut sesi lama guru saat emailnya diganti', function () {
+    $guru = buatGuru(atributGuru: ['user_id' => User::factory()->create(['email' => 'nur.aini@gmail.com', 'google_sub' => '109876543210987654321'])]);
+    $guru->user->createToken('web');
+
+    $this->actingAs($this->kepsek)->putJson("/api/v1/guru/{$guru->id}", dataGuru(['email' => 'nuraini.baru@gmail.com']))->assertOk();
+
+    expect($guru->user->tokens()->count())->toBe(0);
+});
+
 it('mempertahankan akun Google yang terikat kalau email tidak berubah', function () {
     $guru = buatGuru(atributGuru: ['user_id' => User::factory()->create(['email' => 'nur.aini@gmail.com', 'google_sub' => '109876543210987654321'])]);
 

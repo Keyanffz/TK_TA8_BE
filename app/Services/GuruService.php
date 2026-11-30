@@ -58,8 +58,10 @@ class GuruService
             $guru->user->fill(Arr::only($data, self::KOLOM_AKUN));
 
             // Akun Google yang terikat milik email lama; email baru harus bisa login dengan akun Google-nya sendiri.
+            // Sesi yang dibuka lewat akun Google lama ikut dicabut, sama seperti reset tautan Google.
             if ($guru->user->isDirty('email')) {
                 $guru->user->google_sub = null;
+                $guru->user->tokens()->delete();
             }
 
             $guru->user->save();

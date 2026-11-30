@@ -99,6 +99,7 @@ Route::middleware(['auth:sanctum', 'akun.aktif', 'password.diganti', 'throttle:a
         Route::delete('/kelas/{id}/murid/{murid_id}', [PenempatanMuridController::class, 'keluarkan']);
         Route::post('/kelas/kenaikan', [PenempatanMuridController::class, 'kenaikan']);
 
+        Route::post('/murid/{id}/wali', [MuridController::class, 'tautkanWali']);
         Route::patch('/murid/{id}/wali/{wali_murid_id}', [MuridController::class, 'ubahWali']);
         Route::delete('/murid/{id}/wali/{wali_murid_id}', [MuridController::class, 'lepasWali']);
 

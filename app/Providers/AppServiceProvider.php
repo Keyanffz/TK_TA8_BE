@@ -22,6 +22,7 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\Validator as ValidatorLaravel;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
+use Symfony\Component\HttpFoundation\Response;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -35,7 +36,13 @@ class AppServiceProvider extends ServiceProvider
 
     private const BATAS_LOGIN_WALI_PER_IP_PER_MENIT = 20;
 
+    private const BATAS_GAGAL_LOGIN_WALI_PER_AKUN_PER_JAM = 10;
+
+    private const BATAS_GAGAL_LOGIN_WALI_PER_AKUN_PER_HARI = 30;
+
     private const BATAS_TAMBAH_ANAK_PER_MENIT = 5;
+
+    private const BATAS_GAGAL_TAMBAH_ANAK_PER_NIS_PER_HARI = 10;
 
     private const BATAS_ABSEN_PER_MENIT = 10;
 
@@ -108,11 +115,19 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('login-google', fn (Request $request) => Limit::perMinute(self::BATAS_LOGIN_GOOGLE_PER_IP_PER_MENIT)
             ->by('ip:'.$request->ip()));
 
-        RateLimiter::for('login-wali', fn (Request $request) => [
-            Limit::perMinute(self::BATAS_LOGIN_WALI_PER_AKUN_PER_MENIT)
-                ->by('akun:'.LoginWaliRequest::normalkanUsername((string) $request->input('username')).'|'.$request->ip()),
-            Limit::perMinute(self::BATAS_LOGIN_WALI_PER_IP_PER_MENIT)->by('ip:'.$request->ip()),
-        ]);
+        // Password awal wali adalah tanggal lahir anak (hanya beberapa ratus kemungkinan), jadi kegagalan juga dihitung
+        // per akun tanpa IP. Berganti IP tidak menambah jatah tebakan; hanya respons 422 (NIS atau password salah)
+        // yang dihitung, sehingga login yang berhasil tidak mengurangi jatah.
+        RateLimiter::for('login-wali', function (Request $request) {
+            $akun = LoginWaliRequest::normalkanUsername((string) $request->input('username'));
+
+            return [
+                Limit::perMinute(self::BATAS_LOGIN_WALI_PER_AKUN_PER_MENIT)->by('akun:'.$akun.'|'.$request->ip()),
+                Limit::perMinute(self::BATAS_LOGIN_WALI_PER_IP_PER_MENIT)->by('ip:'.$request->ip()),
+                Limit::perHour(self::BATAS_GAGAL_LOGIN_WALI_PER_AKUN_PER_JAM)->by('gagal-jam:'.$akun)->after(self::gagal(...)),
+                Limit::perDay(self::BATAS_GAGAL_LOGIN_WALI_PER_AKUN_PER_HARI)->by('gagal-hari:'.$akun)->after(self::gagal(...)),
+            ];
+        });
 
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(self::BATAS_API_PER_MENIT)
             ->by($request->user() === null ? 'ip:'.$request->ip() : 'user:'.$request->user()->getAuthIdentifier()));
@@ -127,7 +142,16 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('absen', fn (Request $request) => Limit::perMinute(self::BATAS_ABSEN_PER_MENIT)
             ->by((string) $request->user()?->getAuthIdentifier()));
 
-        RateLimiter::for('tambah-anak', fn (Request $request) => Limit::perMinute(self::BATAS_TAMBAH_ANAK_PER_MENIT)
-            ->by((string) $request->user()?->getAuthIdentifier()));
+        // Batas per NIS mencegah tanggal lahir satu anak ditebak bergantian dari banyak akun wali.
+        RateLimiter::for('tambah-anak', fn (Request $request) => [
+            Limit::perMinute(self::BATAS_TAMBAH_ANAK_PER_MENIT)->by('user:'.$request->user()?->getAuthIdentifier()),
+            Limit::perDay(self::BATAS_GAGAL_TAMBAH_ANAK_PER_NIS_PER_HARI)
+                ->by('gagal-nis:'.LoginWaliRequest::normalkanUsername((string) $request->input('nis')))->after(self::gagal(...)),
+        ]);
+    }
+
+    private static function gagal(Response $response): bool
+    {
+        return $response->getStatusCode() === Response::HTTP_UNPROCESSABLE_ENTITY;
     }
 }
