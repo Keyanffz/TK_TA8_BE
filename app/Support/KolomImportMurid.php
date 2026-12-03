@@ -25,8 +25,44 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
  */
 final class KolomImportMurid
 {
-    /** Hanya data diri lama yang wajib, supaya data yang belum lengkap tetap bisa diimpor. */
-    public const WAJIB = ['nama_lengkap', 'nama_panggilan', 'jenis_kelamin', 'tempat_lahir', 'tanggal_lahir', 'agama', 'alamat', 'tanggal_masuk'];
+    /**
+     * Kolom yang harus ada di file dan diberi `*` di template. Hanya yang tidak ada di Excel rekapan guru yang
+     * dilonggarkan; setelah default diterapkan, delapan field data diri tetap wajib terisi (`SimpanMuridRequest::aturanDataDiri`).
+     */
+    public const WAJIB = ['nama_lengkap', 'jenis_kelamin', 'tempat_lahir', 'tanggal_lahir', 'alamat'];
+
+    /** Kolom wajib terisi yang boleh dikosongkan di file karena punya nilai bawaan. */
+    public const BAWAAN = ['nama_panggilan', 'agama', 'tanggal_masuk'];
+
+    /**
+     * Judul kolom Excel rekapan guru (setelah di-slug) yang dipetakan ke kolom template. `pekerjaan` tidak ada di sini
+     * karena artinya ditentukan kolom ayah atau ibu di kirinya.
+     */
+    public const ALIAS_JUDUL = [
+        'l_p' => 'jenis_kelamin',
+        'lp' => 'jenis_kelamin',
+        'alamat_lengkap' => 'alamat',
+        'kelurahan' => 'desa_kelurahan',
+        'nama_ayah' => 'ayah_nama',
+        'nama_ibu' => 'ibu_nama',
+    ];
+
+    /** Termasuk salah ketik di rekapan guru. */
+    public const JUDUL_PEKERJAAN = ['pekerjaan', 'perkerjaan'];
+
+    /** Judul yang dikenali tetapi tidak diimpor. */
+    public const JUDUL_DIABAIKAN = ['no'];
+
+    /** Pekerjaan teks bebas (huruf kecil) yang punya padanan di daftar `Pekerjaan`; sisanya disimpan sebagai Lainnya. */
+    public const ALIAS_PEKERJAAN = [
+        'swasta' => 'karyawan_swasta',
+        'wirausaha' => 'wiraswasta',
+        'ibu rumah tangga' => 'mengurus_rumah_tangga',
+        'pns' => 'pns_tni_polri',
+    ];
+
+    /** Nama bulan untuk tanggal teks seperti `4 Desember 2021`; nomor bulan = indeks + 1. */
+    public const BULAN = ['januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli', 'agustus', 'september', 'oktober', 'november', 'desember'];
 
     /**
      * Daftar pilihan di sheet Petunjuk, mulai kolom E, berurutan.
@@ -60,13 +96,13 @@ final class KolomImportMurid
     {
         return [
             'nama_lengkap' => 'Nama lengkap murid.',
-            'nama_panggilan' => 'Nama panggilan, ditulis di kartu akun wali.',
+            'nama_panggilan' => 'Nama panggilan, ditulis di kartu akun wali. Kosong diisi kata pertama nama lengkap.',
             'nisn' => '10 digit. Baris dengan NISN yang sudah terdaftar dilewati dan dilaporkan.',
             'nik' => '16 digit, lihat Kartu Keluarga. Kolom sudah berformat teks supaya digit terakhir tidak berubah.',
             'jenis_kelamin' => 'L atau P, atau pilih dari daftar.',
             'tempat_lahir' => 'Kota tempat lahir.',
-            'tanggal_lahir' => 'YYYY-MM-DD, misalnya 2021-05-14 (DD/MM/YYYY juga diterima). Untuk murid aktif, ini juga password awal akun wali (DDMMYYYY) yang dibuat setelah Kepala Sekolah mengisi NIS.',
-            'agama' => 'Pilih dari daftar.',
+            'tanggal_lahir' => 'YYYY-MM-DD, misalnya 2021-05-14 (DD/MM/YYYY dan 14 Mei 2021 juga diterima). Untuk murid aktif, ini juga password awal akun wali (DDMMYYYY) yang dibuat setelah Kepala Sekolah mengisi NIS.',
+            'agama' => 'Pilih dari daftar. Kosong diisi agama bawaan yang dipilih saat mengunggah.',
             'alamat' => 'Jalan, nomor rumah, RT/RW.',
             'desa_kelurahan' => 'Desa atau kelurahan.',
             'kecamatan' => 'Kecamatan.',
@@ -90,7 +126,7 @@ final class KolomImportMurid
             'ciri_khusus' => 'Ciri-ciri khusus anak.',
             'catatan_khusus' => 'Catatan untuk guru, misalnya alergi makanan atau kebutuhan khusus.',
             'kontak_utama' => 'Ayah, Ibu, atau Wali. Nama dan nomor HP orang ini dipakai akun wali murid saat NIS diisi, jadi nomor HP-nya wajib ada.',
-            'tanggal_masuk' => 'YYYY-MM-DD.',
+            'tanggal_masuk' => 'YYYY-MM-DD. Kosong diisi tanggal masuk bawaan yang diisi saat mengunggah.',
             'status' => 'aktif, lulus, pindah, atau keluar; kosong berarti aktif. Murid lulus, pindah, dan keluar tidak dibuatkan akun wali dan tidak ditagih.',
             'tanggal_status' => 'Tanggal lulus, pindah, atau keluar (YYYY-MM-DD); kosong untuk murid aktif. Kosong untuk murid lulus berarti akhir tahun ajaran di tahun lulus.',
             'tahun_lulus' => 'Tahun lulus, misalnya 2019.',
@@ -183,6 +219,39 @@ final class KolomImportMurid
     }
 
     /**
+     * Kolom template untuk judul kolom Excel (sudah di-slug). `$induk` adalah ayah, ibu, atau wali terakhir yang
+     * ditemui di kiri judul ini, untuk judul `pekerjaan`.
+     */
+    public static function kolomDariJudul(string $slug, ?string $induk): ?string
+    {
+        return match (true) {
+            array_key_exists($slug, self::petunjuk()) => $slug,
+            isset(self::ALIAS_JUDUL[$slug]) => self::ALIAS_JUDUL[$slug],
+            $induk !== null && in_array($slug, self::JUDUL_PEKERJAAN, true) => "{$induk}_pekerjaan",
+            default => null,
+        };
+    }
+
+    /**
+     * Judul yang dikenali pembaca import, termasuk yang tidak diimpor. Baris yang isinya hanya judul seperti ini
+     * (judul blok kedua, sub-judul) dilewati.
+     */
+    public static function judulDikenal(string $slug): bool
+    {
+        return $slug !== '' && (array_key_exists($slug, self::petunjuk()) || isset(self::ALIAS_JUDUL[$slug]) || in_array($slug, [...self::JUDUL_PEKERJAAN, ...self::JUDUL_DIABAIKAN], true));
+    }
+
+    /**
+     * Pekerjaan teks bebas menjadi kode `Pekerjaan`: label atau kode dulu, lalu alias, sisanya `lainnya`.
+     */
+    public static function kodePekerjaan(string $nilai): string
+    {
+        $kode = self::kode(Pekerjaan::class, self::ALIAS_PEKERJAAN[Str::lower($nilai)] ?? $nilai);
+
+        return (Pekerjaan::tryFrom($kode) ?? Pekerjaan::Lainnya)->value;
+    }
+
+    /**
      * Rentang daftar pilihan di sheet Petunjuk, untuk rumus data validation di sheet Murid.
      *
      * @param  class-string<BackedEnum>  $enum
@@ -214,7 +283,7 @@ final class KolomImportMurid
             "{$peran}_agama" => 'Pilih dari daftar.',
             "{$peran}_kewarganegaraan" => 'WNI atau WNA.',
             "{$peran}_pendidikan_terakhir" => 'Pilih dari daftar.',
-            "{$peran}_pekerjaan" => 'Pilih dari daftar.',
+            "{$peran}_pekerjaan" => 'Pilih dari daftar, atau tulis bebas: pekerjaan di luar daftar disimpan sebagai Lainnya.',
             "{$peran}_pekerjaan_lainnya" => 'Pekerjaan kalau memilih Lainnya.',
             "{$peran}_penghasilan" => 'Pilih dari daftar.',
             "{$peran}_alamat_rumah" => 'Tulis "sama" kalau sama dengan alamat anak.',
