@@ -32,9 +32,12 @@ class ImportMuridController extends Controller
     }
 
     /**
-     * Memeriksa setiap baris file tanpa menyimpan apa pun. `nomor` = nomor baris di spreadsheet (judul kolom di baris
-     * 1). `data` berisi semua kolom template setelah dirapikan (tanggal menjadi YYYY-MM-DD, status kosong menjadi `aktif`,
-     * kolom pilihan menjadi kode).
+     * Memeriksa setiap baris file tanpa menyimpan apa pun. File boleh hasil template atau Excel rekapan sekolah: baris
+     * judul dicari di 10 baris pertama, judul dua baris dibaca, dan baris judul ulang, label tahun ajaran, serta baris
+     * kosong dilewati. `nomor` = nomor baris sebenarnya di spreadsheet. `data` berisi semua kolom template setelah
+     * dirapikan (tanggal menjadi YYYY-MM-DD, status kosong menjadi `aktif`, kolom pilihan menjadi kode, pekerjaan di
+     * luar daftar menjadi `lainnya`, nama panggilan kosong menjadi kata pertama nama lengkap, agama dan tanggal masuk
+     * kosong menjadi nilai bawaan dari request).
      * Kolom wajib yang tidak ada, file kosong, file tidak terbaca, atau lebih dari 500 baris ditolak 422
      * `VALIDATION_ERROR` di field `file`.
      *
@@ -55,7 +58,7 @@ class ImportMuridController extends Controller
      */
     public function pratinjau(ImportMuridRequest $request): JsonResponse
     {
-        $hasil = $this->importMurid->pratinjau($request->berkas());
+        $hasil = $this->importMurid->pratinjau($request->berkas(), $request->bawaan());
 
         return ApiResponse::success($hasil, "{$hasil['ringkasan']['valid']} dari {$hasil['ringkasan']['total']} baris siap diimpor.");
     }
@@ -83,7 +86,7 @@ class ImportMuridController extends Controller
      */
     public function simpan(ImportMuridRequest $request, #[CurrentUser] User $user): JsonResponse
     {
-        $hasil = $this->importMurid->simpan($request->berkas(), $user);
+        $hasil = $this->importMurid->simpan($request->berkas(), $user, $request->bawaan());
         $gagal = count($hasil['gagal']);
 
         return ApiResponse::success($hasil, "{$hasil['dibuat']} murid diimpor".($gagal === 0 ? '.' : ", {$gagal} baris gagal."));

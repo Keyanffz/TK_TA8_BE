@@ -54,6 +54,7 @@ class PetunjukImportMuridSheet implements FromArray, ShouldAutoSize, WithHeading
     {
         return match (true) {
             in_array($kolom, KolomImportMurid::WAJIB, true) => 'Ya',
+            in_array($kolom, KolomImportMurid::BAWAAN, true) => 'Ya, kecuali ada bawaan',
             $kolom === 'tahun_lulus' => 'Untuk status lulus',
             default => 'Tidak',
         };

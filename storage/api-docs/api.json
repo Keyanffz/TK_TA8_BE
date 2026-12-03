@@ -12017,7 +12017,7 @@
         "/murid/import/pratinjau": {
             "post": {
                 "operationId": "importMurid.pratinjau",
-                "summary": "Memeriksa setiap baris file tanpa menyimpan apa pun. `nomor` = nomor baris di spreadsheet (judul kolom di baris\n1). `data` berisi semua kolom template setelah dirapikan (tanggal menjadi YYYY-MM-DD, status kosong menjadi `aktif`,\nkolom pilihan menjadi kode).\nKolom wajib yang tidak ada, file kosong, file tidak terbaca, atau lebih dari 500 baris ditolak 422\n`VALIDATION_ERROR` di field `file`",
+                "summary": "Memeriksa setiap baris file tanpa menyimpan apa pun. File boleh hasil template atau Excel rekapan sekolah: baris\njudul dicari di 10 baris pertama, judul dua baris dibaca, dan baris judul ulang, label tahun ajaran, serta baris\nkosong dilewati. `nomor` = nomor baris sebenarnya di spreadsheet. `data` berisi semua kolom template setelah\ndirapikan (tanggal menjadi YYYY-MM-DD, status kosong menjadi `aktif`, kolom pilihan menjadi kode, pekerjaan di\nluar daftar menjadi `lainnya`, nama panggilan kosong menjadi kata pertama nama lengkap, agama dan tanggal masuk\nkosong menjadi nilai bawaan dari request).\nKolom wajib yang tidak ada, file kosong, file tidak terbaca, atau lebih dari 500 baris ditolak 422\n`VALIDATION_ERROR` di field `file`",
                 "tags": [
                     "ImportMurid"
                 ],
@@ -42229,13 +42229,32 @@
             },
             "ImportMuridRequest": {
                 "type": "object",
-                "description": "`POST /murid/import/pratinjau` dan `POST /murid/import` (multipart): file .xlsx atau .csv dari template, maksimal\n2 MB. CSV boleh memakai pemisah koma atau titik koma.",
+                "description": "`POST /murid/import/pratinjau` dan `POST /murid/import` (multipart): file .xlsx atau .csv dari template, maksimal\n2 MB. CSV boleh memakai pemisah koma atau titik koma. `agama` dan `tanggal_masuk` opsional: nilai bawaan untuk baris\nyang kolomnya kosong.",
                 "properties": {
                     "file": {
                         "type": "string",
                         "format": "binary",
                         "contentMediaType": "application/octet-stream",
                         "description": "Maximum file size: 2048 kilobytes."
+                    },
+                    "agama": {
+                        "anyOf": [
+                            {
+                                "description": "Agama untuk baris yang kolom agamanya kosong.",
+                                "$ref": "#/components/schemas/Agama"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "tanggal_masuk": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "description": "Tanggal masuk (YYYY-MM-DD) untuk baris yang kolom tanggal masuknya kosong."
                     }
                 },
                 "required": [

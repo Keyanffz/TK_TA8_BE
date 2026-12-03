@@ -6,11 +6,13 @@ use App\Exceptions\BusinessRuleException;
 use App\Models\Kelas;
 use App\Models\KelasMurid;
 use App\Models\Murid;
+use App\Models\OrangTua;
 use App\Models\TahunAjaran;
 use App\Models\User;
 use App\Services\KelasService;
 use App\Support\KolomImportMurid;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
@@ -89,7 +91,7 @@ it('memeriksa setiap baris di pratinjau tanpa menyimpan apa pun', function () {
     $respons = $this->actingAs($this->kepsek)->post('/api/v1/murid/import/pratinjau', ['file' => fileXlsx([
         barisMurid(['kelas' => 'tk a1']),
         barisMurid(['nisn' => '0211234502', 'nama_lengkap' => null]),
-        barisMurid(['nisn' => '0211234503', 'tanggal_lahir' => '14 Mei 2021']),
+        barisMurid(['nisn' => '0211234503', 'tanggal_lahir' => 'Mei 2021']),
         barisMurid(['nisn' => '0211234599']),
         barisMurid(['nama_lengkap' => 'Raka Kembar']),
         barisMurid(['nisn' => null, 'status' => 'lulus', 'tahun_lulus' => 2019, 'tanggal_masuk' => '2017-07-17']),
@@ -214,9 +216,9 @@ it('menolak file tanpa kolom wajib, tanpa data, atau lebih dari 500 baris', func
 })->with([
     'kolom wajib hilang' => [
         fn () => fileXlsx([barisMurid()], ['nama_lengkap', 'nama_panggilan', 'jenis_kelamin']),
-        'Kolom wajib tidak ada di file: tempat_lahir, tanggal_lahir, agama, alamat, tanggal_masuk. Pakai template dari tombol Unduh Template.',
+        'Kolom wajib tidak ada di file: tempat_lahir, tanggal_lahir, alamat. Pakai template dari tombol Unduh Template, atau lengkapi judul kolom Excel Anda.',
     ],
-    'hanya judul kolom' => [fn () => fileXlsx([]), 'File tidak berisi data murid. Isi data mulai baris kedua, di bawah judul kolom.'],
+    'hanya judul kolom' => [fn () => fileXlsx([]), 'File tidak berisi data murid. Isi data di bawah judul kolom.'],
     'lebih dari 500 baris' => [
         fn () => fileXlsx(array_fill(0, 501, barisMurid())),
         'File berisi 501 baris, sedangkan satu import maksimal 500 baris. Bagi menjadi beberapa file.',
@@ -229,7 +231,7 @@ it('memberi template kolom formulir dengan dropdown dari daftar pilihan di sheet
     $spreadsheet = IOFactory::load($respons->getFile()->getPathname());
     $murid = $spreadsheet->getSheet(0);
     $judul = $murid->toArray()[0];
-    $kolomAgama = Coordinate::stringFromColumnIndex((int) array_search('agama*', $judul, true) + 1);
+    $kolomAgama = Coordinate::stringFromColumnIndex((int) array_search('agama', $judul, true) + 1);
     $kolomHpAyah = Coordinate::stringFromColumnIndex((int) array_search('ayah_no_hp', $judul, true) + 1);
     $validasi = collect($murid->getDataValidationCollection())->first(fn (DataValidation $satu): bool => str_starts_with((string) $satu->getSqref(), "{$kolomAgama}2"));
 
@@ -271,7 +273,7 @@ it('menolak pilihan di luar daftar, NIK dobel, dan kontak utama tanpa nomor HP d
     Murid::factory()->create(['nama_lengkap' => 'Nadia Salsabila', 'nik' => '3374010101210001']);
 
     $respons = $this->actingAs($this->kepsek)->post('/api/v1/murid/import/pratinjau', ['file' => fileXlsx([
-        barisMurid(['ayah_nama' => 'Hendra', 'ayah_pekerjaan' => 'Astronot']),
+        barisMurid(['ayah_nama' => 'Hendra', 'ayah_status' => 'Kakek']),
         barisMurid(['nisn' => '0211234502', 'nik' => '3374010101210001']),
         barisMurid(['nisn' => '0211234503', 'nik' => '3374010101210002']),
         barisMurid(['nisn' => '0211234504', 'nik' => '3374010101210002']),
@@ -279,8 +281,198 @@ it('menolak pilihan di luar daftar, NIK dobel, dan kontak utama tanpa nomor HP d
     ])])->assertOk();
 
     expect($respons->json('data.baris.*.valid'))->toBe([false, false, true, false, false])
-        ->and($respons->json('data.baris.0.alasan'))->toBe(['Pekerjaan ayah tidak ada di daftar pilihan. Lihat sheet Petunjuk.'])
+        ->and($respons->json('data.baris.0.alasan'))->toBe(['Status ayah tidak ada di daftar pilihan. Lihat sheet Petunjuk.'])
         ->and($respons->json('data.baris.1.alasan'))->toBe(['NIK 3374010101210001 sudah dipakai Nadia Salsabila.'])
         ->and($respons->json('data.baris.3.alasan'))->toBe(['NIK 3374010101210002 sama dengan baris 4.'])
         ->and($respons->json('data.baris.4.alasan'))->toBe(['Nomor HP ibu wajib diisi karena ibu dipilih sebagai kontak utama.']);
+});
+
+/**
+ * Excel rekapan guru (data karangan): dua blok tahun ajaran dalam satu sheet, tiap blok diawali label tahun ajaran, baris
+ * judul, lalu sub-judul. Alamat Lengkap digabung tiga kolom dan sub-judulnya Kelurahan dan Kecamatan. Baris pertama blok
+ * tidak bernomor, dan blok pertama berakhir dengan baris bernomor yang kosong.
+ *
+ * @param  list<list<string|int|float|null>>  $blokPertama
+ * @param  list<list<string|int|float|null>>  $blokKedua
+ */
+function fileExcelGuru(array $blokPertama, array $blokKedua): UploadedFile
+{
+    $judul = ['No', 'Nama Lengkap', 'L/P', 'Tempat Lahir', 'Tanggal Lahir', 'Nama Ayah', 'Perkerjaan ', 'Nama Ibu', 'Pekerjaan', 'Alamat Lengkap', null, null];
+    $subJudul = [null, null, null, null, null, null, null, null, null, null, 'Kelurahan', 'Kecamatan '];
+    $spreadsheet = new Spreadsheet;
+    $sheet = $spreadsheet->getActiveSheet();
+    $sheet->setTitle('awal');
+    $sheet->fromArray([['2025/2026'], $judul, $subJudul, ...$blokPertama, ['2026/2027'], $judul, $subJudul, ...$blokKedua]);
+    $sheet->mergeCells('J2:L2');
+    $sheet->mergeCells('J'.(5 + count($blokPertama)).':L'.(5 + count($blokPertama)));
+    $path = tempnam(sys_get_temp_dir(), 'rekapan-guru');
+    (new Xlsx($spreadsheet))->save($path);
+
+    return new UploadedFile($path, 'rekapan-guru.xlsx', null, null, true);
+}
+
+function fileRekapanGuru(): UploadedFile
+{
+    $alamat = 'Jl. Pandanaran No. 5 RT 02/RW 03';
+
+    return fileExcelGuru([
+        [null, 'Aisyah Putri Rahma ', 'p', 'Semarang ', '4 Desember 2021', 'Budi Santoso', 'Swasta', 'Siti Rahma', 'Ibu Rumah Tangga', $alamat, 'Mugassari', 'Semarang Selatan'],
+        [1, 'Bima Satria Wijaya', 'L', 'Semarang', TanggalExcel::stringToExcel('2021-03-10'), 'Hendra Wijaya', 'Wirausaha', 'Dewi Lestari', null, $alamat, 'Randusari', 'Semarang Selatan'],
+        [2, 'Citra Wijaya', 'p', 'Semarang', TanggalExcel::stringToExcel('2021-03-10'), 'Hendra Wijaya', 'Wirausaha', 'Dewi Lestari', null, $alamat, 'Randusari', 'Semarang Selatan'],
+        [3, null, null, null, null, null, null, null, null, null, null, null],
+    ], [
+        [null, 'Aisyah Putri Rahma', 'P', 'Semarang', TanggalExcel::stringToExcel('2021-12-04'), 'Budi Santoso', 'Swasta', 'Siti Rahma', 'Ibu Rumah Tangga', $alamat, 'Mugassari', 'Semarang Selatan'],
+        [1, 'Dimas Prasetyo', 'L', 'Kendal', '12 agustus 2021', 'Agus Prasetyo', 'Dokter', 'Ratna Sari', 'PNS', $alamat, 'Bendungan', 'Gajahmungkur'],
+        [2, 'Eka Lestari', 'P', 'Demak', '1 Januari 2022', 'Joko Susilo', 'Security', 'Sri Wahyuni', 'Karyawan Swasta', null, null, null],
+    ]);
+}
+
+it('membaca Excel rekapan guru dengan blok ganda, judul dua baris, dan format data campuran', function () {
+    $respons = $this->actingAs($this->kepsek)
+        ->post('/api/v1/murid/import/pratinjau', ['file' => fileRekapanGuru(), 'agama' => 'Islam', 'tanggal_masuk' => '2026-07-13'])
+        ->assertOk();
+    $baris = $respons->json('data.baris');
+
+    expect($respons->json('data.ringkasan'))->toBe(['total' => 6, 'valid' => 4, 'invalid' => 2])
+        ->and(array_column($baris, 'nomor'))->toBe([4, 5, 6, 11, 12, 13])
+        ->and(array_column($baris, 'valid'))->toBe([true, true, true, false, true, false])
+        ->and(Arr::only($baris[0]['data'], ['nama_lengkap', 'nama_panggilan', 'jenis_kelamin', 'tempat_lahir', 'tanggal_lahir', 'agama', 'tanggal_masuk', 'alamat', 'desa_kelurahan', 'kecamatan', 'ayah_nama', 'ayah_pekerjaan', 'ibu_nama', 'ibu_pekerjaan']))->toMatchArray([
+            'nama_lengkap' => 'Aisyah Putri Rahma',
+            'nama_panggilan' => 'Aisyah',
+            'jenis_kelamin' => 'P',
+            'tempat_lahir' => 'Semarang',
+            'tanggal_lahir' => '2021-12-04',
+            'agama' => 'Islam',
+            'tanggal_masuk' => '2026-07-13',
+            'alamat' => 'Jl. Pandanaran No. 5 RT 02/RW 03',
+            'desa_kelurahan' => 'Mugassari',
+            'kecamatan' => 'Semarang Selatan',
+            'ayah_nama' => 'Budi Santoso',
+            'ayah_pekerjaan' => 'karyawan_swasta',
+            'ibu_nama' => 'Siti Rahma',
+            'ibu_pekerjaan' => 'mengurus_rumah_tangga',
+        ])
+        ->and($baris[1]['data']['tanggal_lahir'])->toBe('2021-03-10')
+        ->and($baris[1]['data']['ayah_pekerjaan'])->toBe('wiraswasta')
+        ->and($baris[1]['data']['ibu_pekerjaan'])->toBeNull()
+        ->and($baris[2]['data']['jenis_kelamin'])->toBe('P')
+        ->and($baris[3]['alasan'])->toBe(['Nama lengkap dan tanggal lahir sama dengan baris 4.'])
+        ->and($baris[4]['data'])->toMatchArray(['tanggal_lahir' => '2021-08-12', 'ayah_pekerjaan' => 'lainnya', 'ayah_pekerjaan_lainnya' => 'Dokter', 'ibu_pekerjaan' => 'pns_tni_polri'])
+        ->and($baris[5]['alasan'])->toBe(['Alamat wajib diisi.'])
+        ->and($baris[5]['data'])->toMatchArray(['tanggal_lahir' => '2022-01-01', 'ayah_pekerjaan_lainnya' => 'Security', 'ibu_pekerjaan' => 'karyawan_swasta'])
+        ->and(Murid::query()->count())->toBe(0);
+});
+
+it('menyimpan baris valid dari Excel rekapan guru dan melaporkan baris gagal dengan nomor barisnya', function () {
+    $this->actingAs($this->kepsek)
+        ->post('/api/v1/murid/import', ['file' => fileRekapanGuru(), 'agama' => 'Islam', 'tanggal_masuk' => '2026-07-13'])
+        ->assertOk()
+        ->assertJsonPath('data.dibuat', 4)
+        ->assertJsonPath('data.gagal.*.nomor', [11, 13]);
+
+    $dimas = Murid::query()->where('nama_lengkap', 'Dimas Prasetyo')->sole();
+    $ayah = OrangTua::query()->where('murid_id', $dimas->id)->where('peran', 'ayah')->sole();
+
+    expect(Murid::query()->count())->toBe(4)
+        ->and($dimas->agama)->toBe('Islam')
+        ->and($dimas->tanggal_masuk->toDateString())->toBe('2026-07-13')
+        ->and($dimas->data_lengkap)->toBeFalse()
+        ->and($ayah->pekerjaan?->value)->toBe('lainnya')
+        ->and($ayah->pekerjaan_lainnya)->toBe('Dokter');
+});
+
+it('mengisi nama panggilan dari kata pertama, agama dan tanggal masuk dari pilihan saat unggah, dan nilai di baris menang', function () {
+    $file = fn () => fileXlsx([
+        barisMurid(['nama_panggilan' => null, 'agama' => null, 'tanggal_masuk' => null]),
+        barisMurid(['nisn' => '0211234502', 'nama_lengkap' => 'Salma Azzahra', 'agama' => 'kristen', 'tanggal_masuk' => '2025-07-14']),
+    ]);
+
+    $dengan = $this->actingAs($this->kepsek)->post('/api/v1/murid/import/pratinjau', ['file' => $file(), 'agama' => 'Islam', 'tanggal_masuk' => '2026-07-13'])->assertOk();
+    $tanpa = $this->post('/api/v1/murid/import/pratinjau', ['file' => $file()])->assertOk();
+
+    expect($dengan->json('data.baris.*.valid'))->toBe([true, true])
+        ->and($dengan->json('data.baris.0.data'))->toMatchArray(['nama_panggilan' => 'Raka', 'agama' => 'Islam', 'tanggal_masuk' => '2026-07-13'])
+        ->and($dengan->json('data.baris.1.data'))->toMatchArray(['agama' => 'Kristen', 'tanggal_masuk' => '2025-07-14'])
+        ->and($tanpa->json('data.baris.0.alasan'))->toBe([
+            'Agama kosong. Isi kolom agama atau pilih agama bawaan saat mengunggah.',
+            'Tanggal masuk kosong. Isi kolom tanggal_masuk atau isi tanggal masuk bawaan saat mengunggah.',
+        ])
+        ->and($tanpa->json('data.baris.1.valid'))->toBeTrue();
+});
+
+it('menolak agama bawaan di luar daftar dan tanggal masuk bawaan setelah hari ini', function () {
+    $this->actingAs($this->kepsek)->postJson('/api/v1/murid/import/pratinjau', ['file' => fileXlsx([barisMurid()]), 'agama' => 'Majusi', 'tanggal_masuk' => '2026-10-06'])
+        ->assertStatus(422)
+        ->assertJsonPath('errors.agama.0', 'Agama bawaan harus salah satu dari: Islam, Kristen, Katolik, Hindu, Buddha, Konghucu.')
+        ->assertJsonPath('errors.tanggal_masuk.0', 'Tanggal masuk bawaan tidak boleh setelah hari ini.');
+});
+
+it('mencocokkan pekerjaan lewat label, kode, dan alias, menyimpan sisanya sebagai lainnya, dan menolak teks lebih dari 100 karakter', function () {
+    $respons = $this->actingAs($this->kepsek)->post('/api/v1/murid/import/pratinjau', ['file' => fileXlsx([
+        barisMurid(['ayah_pekerjaan' => 'Karyawan Swasta', 'ibu_pekerjaan' => 'SWASTA']),
+        barisMurid(['nisn' => '0211234502', 'ayah_pekerjaan' => 'wirausaha', 'ibu_pekerjaan' => 'pns']),
+        barisMurid(['nisn' => '0211234503', 'ayah_pekerjaan' => 'buruh', 'ibu_pekerjaan' => 'Lainnya']),
+        barisMurid(['nisn' => '0211234504', 'ayah_pekerjaan' => 'Tukang Bangunan', 'ayah_pekerjaan_lainnya' => 'Tukang batu']),
+        barisMurid(['nisn' => '0211234505', 'ayah_pekerjaan' => str_repeat('a', 100)]),
+        barisMurid(['nisn' => '0211234506', 'ayah_pekerjaan' => str_repeat('a', 101)]),
+    ])])->assertOk();
+    $data = $respons->json('data.baris.*.data');
+
+    expect($respons->json('data.baris.*.valid'))->toBe([true, true, true, true, true, false])
+        ->and([$data[0]['ayah_pekerjaan'], $data[0]['ibu_pekerjaan']])->toBe(['karyawan_swasta', 'karyawan_swasta'])
+        ->and([$data[1]['ayah_pekerjaan'], $data[1]['ibu_pekerjaan']])->toBe(['wiraswasta', 'pns_tni_polri'])
+        ->and([$data[2]['ayah_pekerjaan'], $data[2]['ibu_pekerjaan'], $data[2]['ibu_pekerjaan_lainnya']])->toBe(['buruh', 'lainnya', null])
+        ->and([$data[3]['ayah_pekerjaan'], $data[3]['ayah_pekerjaan_lainnya']])->toBe(['lainnya', 'Tukang batu'])
+        ->and([$data[4]['ayah_pekerjaan'], strlen($data[4]['ayah_pekerjaan_lainnya'])])->toBe(['lainnya', 100])
+        ->and($respons->json('data.baris.5.alasan'))->toHaveCount(1);
+});
+
+it('tetap membaca judul template bertanda bintang dan file lama tanpa kolom bawaan', function () {
+    $judul = array_keys(KolomImportMurid::petunjuk());
+    $isi = barisMurid();
+    $spreadsheet = new Spreadsheet;
+    $spreadsheet->getActiveSheet()->fromArray([
+        array_map(KolomImportMurid::judul(...), $judul),
+        array_map(fn (string $kolom) => $isi[$kolom] ?? null, $judul),
+    ]);
+    $path = tempnam(sys_get_temp_dir(), 'template-murid');
+    (new Xlsx($spreadsheet))->save($path);
+
+    $this->actingAs($this->kepsek)->post('/api/v1/murid/import/pratinjau', ['file' => new UploadedFile($path, 'template.xlsx', null, null, true)])
+        ->assertOk()
+        ->assertJsonPath('data.baris.0.nomor', 2)
+        ->assertJsonPath('data.baris.0.valid', true);
+});
+
+it('menandai murid hasil import belum lengkap, membuatkan akun Wali dari nama panggilan setelah NIS diisi, dan wali bisa melengkapi sisanya', function () {
+    $this->actingAs($this->kepsek)->post('/api/v1/murid/import', ['file' => fileXlsx([barisMurid([
+        'ayah_nama' => 'Hendra Pratama', 'ayah_pekerjaan' => 'Swasta', 'ibu_nama' => 'Siti Aminah', 'ibu_pekerjaan' => 'Ibu Rumah Tangga',
+    ])])])->assertOk()->assertJsonPath('data.dibuat', 1);
+
+    $murid = Murid::query()->sole();
+    expect($murid->data_lengkap)->toBeFalse()
+        ->and(User::query()->where('role', 'wali_murid')->count())->toBe(0);
+
+    $this->patchJson("/api/v1/murid/{$murid->id}/nis", ['nis' => 'TA20260001'])->assertOk();
+
+    $wali = User::query()->where('username', 'TA20260001')->sole();
+    expect($wali->name)->toBe('Wali Raka')
+        ->and($wali->no_hp)->toBeNull();
+
+    $wali->update(['wajib_ganti_password' => false]);
+    $orangTua = ['status' => 'kandung', 'tempat_lahir' => 'Semarang', 'tanggal_lahir' => '1990-01-02', 'agama' => 'Islam', 'kewarganegaraan' => 'wni', 'pendidikan_terakhir' => 'slta', 'alamat_sama_dengan_anak' => true];
+
+    $this->actingAs($wali)->patchJson("/api/v1/wali/anak/{$murid->id}", [
+        'nik' => '3374011405210001',
+        'desa_kelurahan' => 'Mugassari',
+        'kecamatan' => 'Semarang Selatan',
+        'kabupaten_kota' => 'Kota Semarang',
+        'provinsi' => 'Jawa Tengah',
+        'kewarganegaraan' => 'wni',
+        'anak_ke' => 1,
+        'status_yatim_piatu' => 'tidak',
+        'kontak_utama' => 'ibu',
+        'ayah' => $orangTua,
+        'ibu' => [...$orangTua, 'no_hp' => '081234500011'],
+    ])->assertOk()->assertJsonPath('data.data_kurang', [])->assertJsonPath('data.data_lengkap', true);
 });

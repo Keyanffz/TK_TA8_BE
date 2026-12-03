@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\Imunisasi;
+use App\Enums\Pekerjaan;
 use App\Enums\StatusMurid;
 use App\Exceptions\BusinessRuleException;
 use App\Http\Requests\Murid\SimpanMuridRequest;
@@ -42,12 +43,17 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as TanggalExcel;
  * itu tertandai belum lengkap. Kolom pilihan menerima label atau kode.
  *
  * @phpstan-type IsiBaris array<string, string|null>
+ * @phpstan-type Bawaan array{agama: string|null, tanggal_masuk: string|null}
  * @phpstan-type BarisPratinjau array{nomor: int, data: IsiBaris, valid: bool, alasan: list<string>}
  * @phpstan-type HasilPeriksa array{nomor: int, data: IsiBaris, valid: bool, alasan: list<string>, kelas: Kelas|null, tanggal_keluar: string|null}
  */
 class ImportMuridService
 {
     public const MAKSIMAL_BARIS = 500;
+
+    private const BARIS_JUDUL_PALING_BAWAH = 10;
+
+    private const LABEL_TAHUN_AJARAN = '/^\d{4}\/\d{4}$/';
 
     private const KOLOM_DATA_DIRI = [
         'nisn', 'nik', 'nama_lengkap', 'nama_panggilan', 'jenis_kelamin', 'tempat_lahir', 'tanggal_lahir', 'agama', 'alamat',
@@ -60,6 +66,8 @@ class ImportMuridService
         'status.'.Enum::class => 'Status diisi aktif, lulus, pindah, atau keluar.',
         'tanggal_lahir.date_format' => 'Tanggal lahir harus berformat YYYY-MM-DD, misalnya 2021-05-14.',
         'tanggal_lahir.before' => 'Tanggal lahir harus sebelum hari ini.',
+        'agama.required' => 'Agama kosong. Isi kolom agama atau pilih agama bawaan saat mengunggah.',
+        'tanggal_masuk.required' => 'Tanggal masuk kosong. Isi kolom tanggal_masuk atau isi tanggal masuk bawaan saat mengunggah.',
         'tanggal_masuk.date_format' => 'Tanggal masuk harus berformat YYYY-MM-DD, misalnya 2025-07-14.',
         'tanggal_status.date_format' => 'Tanggal status harus berformat YYYY-MM-DD.',
         'tanggal_status.before_or_equal' => 'Tanggal status tidak boleh setelah hari ini.',
@@ -81,13 +89,14 @@ class ImportMuridService
     /**
      * Memeriksa setiap baris tanpa menyimpan apa pun.
      *
+     * @param  Bawaan  $bawaan
      * @return array{ringkasan: array{total: int, valid: int, invalid: int}, baris: list<BarisPratinjau>}
      *
      * @throws ValidationException
      */
-    public function pratinjau(UploadedFile $file): array
+    public function pratinjau(UploadedFile $file, array $bawaan): array
     {
-        $baris = array_map($this->untukRespons(...), $this->periksa($this->baca($file)));
+        $baris = array_map($this->untukRespons(...), $this->periksa($this->baca($file), $bawaan));
         $valid = count(array_filter($baris, fn (array $satu): bool => $satu['valid']));
 
         return [
@@ -99,14 +108,15 @@ class ImportMuridService
     /**
      * Baris invalid tidak disimpan dan dikembalikan sebagai `gagal` beserta alasannya.
      *
+     * @param  Bawaan  $bawaan
      * @return array{dibuat: int, gagal: list<BarisPratinjau>}
      *
      * @throws ValidationException
      * @throws BusinessRuleException
      */
-    public function simpan(UploadedFile $file, User $pelaku): array
+    public function simpan(UploadedFile $file, User $pelaku, array $bawaan): array
     {
-        $hasil = $this->periksa($this->baca($file));
+        $hasil = $this->periksa($this->baca($file), $bawaan);
         $valid = array_values(array_filter($hasil, fn (array $satu): bool => $satu['valid']));
         $gagal = array_values(array_map($this->untukRespons(...), array_filter($hasil, fn (array $satu): bool => ! $satu['valid'])));
 
@@ -128,8 +138,11 @@ class ImportMuridService
     }
 
     /**
-     * Sheet pertama, baris pertama sebagai judul kolom. Kolom di luar template diabaikan (misalnya kolom `alasan`
-     * dari laporan baris gagal), jadi laporan itu bisa diperbaiki lalu diimpor ulang.
+     * Sheet pertama. Baris judul dicari di 10 baris pertama (baris pertama yang berisi `nama_lengkap` dan kolom
+     * dikenal lainnya), jadi rekapan yang diawali label tahun ajaran tetap terbaca. Judul kosong di baris judul
+     * diambil dari baris di bawahnya (judul dua baris). Kolom di luar template diabaikan (misalnya kolom `alasan`
+     * dari laporan baris gagal), jadi laporan itu bisa diperbaiki lalu diimpor ulang. `nomor` adalah nomor baris di
+     * spreadsheet.
      *
      * @return list<array{nomor: int, data: IsiBaris}>
      *
@@ -140,46 +153,155 @@ class ImportMuridService
         $jenis = Str::lower($file->getClientOriginalExtension()) === 'csv' ? JenisFile::CSV : JenisFile::XLSX;
 
         try {
-            $sel = Excel::toArray(new class implements Import {}, $file, null, $jenis)[0] ?? [];
+            $sel = array_values(Excel::toArray(new class implements Import {}, $file, null, $jenis)[0] ?? []);
         } catch (SpreadsheetException) {
             throw ValidationException::withMessages(['file' => 'File tidak bisa dibaca. Pastikan file berformat .xlsx atau .csv, misalnya hasil isian template.']);
         }
 
-        $judul = array_map(fn (mixed $isi): string => Str::slug(trim(is_scalar($isi) ? (string) $isi : ''), '_'), array_shift($sel) ?? []);
-        $kurang = array_diff(KolomImportMurid::WAJIB, $judul);
+        $indeksJudul = $this->cariJudul($sel);
+        $peta = $this->petaKolom($sel[$indeksJudul] ?? [], $sel[$indeksJudul + 1] ?? []);
+        $kurang = array_diff(KolomImportMurid::WAJIB, array_keys($peta));
 
         if ($kurang !== []) {
-            throw ValidationException::withMessages(['file' => 'Kolom wajib tidak ada di file: '.implode(', ', $kurang).'. Pakai template dari tombol Unduh Template.']);
+            throw ValidationException::withMessages(['file' => 'Kolom wajib tidak ada di file: '.implode(', ', $kurang).'. Pakai template dari tombol Unduh Template, atau lengkapi judul kolom Excel Anda.']);
         }
 
         $baris = [];
-        foreach ($sel as $indeks => $isiBaris) {
-            $data = [];
-            foreach (array_keys(KolomImportMurid::petunjuk()) as $kolom) {
-                $posisi = array_search($kolom, $judul, true);
-                $data[$kolom] = $posisi === false ? null : $this->teks($isiBaris[$posisi] ?? null, in_array($kolom, KolomImportMurid::tanggal(), true));
-            }
+        foreach (array_slice($sel, $indeksJudul + 1, null, true) as $indeks => $isiBaris) {
+            $data = $this->isiBaris($isiBaris, $peta);
 
-            if (array_filter($data, fn (?string $nilai): bool => $nilai !== null) !== []) {
-                $data['status'] ??= StatusMurid::Aktif->value;
-
-                foreach (KolomImportMurid::pilihan() as $kolom => $enum) {
-                    $data[$kolom] = $data[$kolom] === null ? null : KolomImportMurid::kode($enum, $data[$kolom]);
-                }
-
-                // Baris pertama data adalah baris kedua di spreadsheet (baris pertama berisi judul kolom).
-                $baris[] = ['nomor' => (int) $indeks + 2, 'data' => $data];
+            if (! $this->hanyaJudul($isiBaris) && array_filter($data, fn (?string $nilai): bool => $nilai !== null) !== []) {
+                $baris[] = ['nomor' => (int) $indeks + 1, 'data' => $this->rapikan($data)];
             }
         }
 
         if ($baris === []) {
-            throw ValidationException::withMessages(['file' => 'File tidak berisi data murid. Isi data mulai baris kedua, di bawah judul kolom.']);
+            throw ValidationException::withMessages(['file' => 'File tidak berisi data murid. Isi data di bawah judul kolom.']);
         }
         if (count($baris) > self::MAKSIMAL_BARIS) {
             throw ValidationException::withMessages(['file' => 'File berisi '.count($baris).' baris, sedangkan satu import maksimal '.self::MAKSIMAL_BARIS.' baris. Bagi menjadi beberapa file.']);
         }
 
         return $baris;
+    }
+
+    /**
+     * Indeks baris judul di antara baris-baris awal sheet; baris pertama kalau tidak ada yang cocok, supaya pesan
+     * kolom wajib yang hilang tetap menyebut kolomnya.
+     *
+     * @param  list<array<int, mixed>>  $sel
+     */
+    private function cariJudul(array $sel): int
+    {
+        foreach (array_slice($sel, 0, self::BARIS_JUDUL_PALING_BAWAH) as $indeks => $isiBaris) {
+            $slug = array_map(self::slug(...), $isiBaris);
+            $dikenal = array_filter($slug, fn (string $judul): bool => KolomImportMurid::kolomDariJudul($judul, null) !== null);
+
+            if (in_array('nama_lengkap', $slug, true) && count($dikenal) >= 3) {
+                return $indeks;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Kolom template menurut posisinya di sheet. Judul kosong memakai sub-judul di bawahnya; `pekerjaan` mengikuti
+     * kolom ayah, ibu, atau wali terakhir di kirinya.
+     *
+     * @param  array<int, mixed>  $judul
+     * @param  array<int, mixed>  $subJudul
+     * @return array<string, int>
+     */
+    private function petaKolom(array $judul, array $subJudul): array
+    {
+        $peta = [];
+        $induk = null;
+
+        foreach ($judul as $posisi => $isi) {
+            $slug = self::slug($isi) ?: self::slug($subJudul[$posisi] ?? null);
+            $kolom = KolomImportMurid::kolomDariJudul($slug, $induk);
+
+            if ($kolom !== null) {
+                $peta[$kolom] ??= $posisi;
+                $induk = preg_match('/^(ayah|ibu|wali)_/', $kolom, $cocok) === 1 ? $cocok[1] : $induk;
+            }
+        }
+
+        return $peta;
+    }
+
+    /**
+     * @param  array<int, mixed>  $isiBaris
+     * @param  array<string, int>  $peta
+     * @return IsiBaris
+     */
+    private function isiBaris(array $isiBaris, array $peta): array
+    {
+        $data = [];
+
+        foreach (array_keys(KolomImportMurid::petunjuk()) as $kolom) {
+            $data[$kolom] = isset($peta[$kolom]) ? $this->teks($isiBaris[$peta[$kolom]] ?? null, in_array($kolom, KolomImportMurid::tanggal(), true)) : null;
+        }
+
+        return $data;
+    }
+
+    /**
+     * Baris yang isinya hanya judul kolom (judul blok kedua, sub-judul) atau label tahun ajaran seperti `2026/2027`.
+     *
+     * @param  array<int, mixed>  $isiBaris
+     */
+    private function hanyaJudul(array $isiBaris): bool
+    {
+        $isi = array_filter(array_map(fn (mixed $sel): string => trim(is_scalar($sel) ? (string) $sel : ''), $isiBaris), fn (string $sel): bool => $sel !== '');
+
+        foreach ($isi as $sel) {
+            if (preg_match(self::LABEL_TAHUN_AJARAN, $sel) !== 1 && ! KolomImportMurid::judulDikenal(self::slug($sel))) {
+                return false;
+            }
+        }
+
+        return $isi !== [];
+    }
+
+    /**
+     * Status kosong menjadi aktif, kolom pilihan menjadi kode, dan pekerjaan teks bebas menjadi kode `Pekerjaan`
+     * (di luar daftar menjadi `lainnya` dengan teks aslinya di `*_pekerjaan_lainnya`).
+     *
+     * @param  IsiBaris  $data
+     * @return IsiBaris
+     */
+    private function rapikan(array $data): array
+    {
+        $data['status'] ??= StatusMurid::Aktif->value;
+
+        foreach (KolomImportMurid::pilihan() as $kolom => $enum) {
+            $data[$kolom] = $data[$kolom] === null ? null : KolomImportMurid::kode($enum, $data[$kolom]);
+        }
+
+        foreach (FormulirMurid::PERAN as $peran) {
+            $kolom = "{$peran}_pekerjaan";
+
+            if ($data[$kolom] === null) {
+                continue;
+            }
+
+            $kode = KolomImportMurid::kodePekerjaan($data[$kolom]);
+
+            if ($kode === Pekerjaan::Lainnya->value && Str::lower($data[$kolom]) !== $kode) {
+                $data["{$kolom}_lainnya"] ??= $data[$kolom];
+            }
+
+            $data[$kolom] = $kode;
+        }
+
+        return $data;
+    }
+
+    private static function slug(mixed $judul): string
+    {
+        return Str::slug(trim(is_scalar($judul) ? (string) $judul : ''), '_');
     }
 
     /**
@@ -205,9 +327,16 @@ class ImportMuridService
 
     /**
      * Tanggal yang tidak cocok dengan format mana pun dikembalikan apa adanya, lalu ditolak validasi format.
+     * `4 Desember 2021` dibaca lewat nama bulan Indonesia (tanpa beda huruf besar).
      */
     private function tanggal(string $teks): string
     {
+        $teks = preg_replace_callback(
+            '/^(\d{1,2}) (\p{L}+) (\d{4})$/u',
+            fn (array $cocok): string => ($bulan = array_search(Str::lower($cocok[2]), KolomImportMurid::BULAN, true)) === false ? $cocok[0] : "{$cocok[1]}-".($bulan + 1)."-{$cocok[3]}",
+            $teks,
+        ) ?? $teks;
+
         foreach (['Y-m-d', 'd/m/Y', 'd-m-Y'] as $format) {
             $hasil = DateTimeImmutable::createFromFormat('!'.$format, $teks);
 
@@ -221,10 +350,12 @@ class ImportMuridService
 
     /**
      * @param  list<array{nomor: int, data: IsiBaris}>  $baris
+     * @param  Bawaan  $bawaan
      * @return list<HasilPeriksa>
      */
-    private function periksa(array $baris): array
+    private function periksa(array $baris, array $bawaan): array
     {
+        $baris = array_map(fn (array $satu): array => ['nomor' => $satu['nomor'], 'data' => $this->denganBawaan($satu['data'], $bawaan)], $baris);
         $isi = array_column($baris, 'data');
         $kelas = Kelas::query()->whereHas('tahunAjaran', fn (Builder $tahunAjaran) => $tahunAjaran->aktif())->withCount('muridAktif')->get()
             ->keyBy(fn (Kelas $satu): string => Str::lower($satu->nama));
@@ -259,6 +390,23 @@ class ImportMuridService
         }
 
         return $hasil;
+    }
+
+    /**
+     * Nilai di baris menang atas bawaan. Nama panggilan kosong diisi kata pertama nama lengkap; agama dan tanggal
+     * masuk kosong diisi dari pilihan saat unggah. Tanpa pilihan itu isiannya tetap kosong dan baris ditolak validasi.
+     *
+     * @param  IsiBaris  $data
+     * @param  Bawaan  $bawaan
+     * @return IsiBaris
+     */
+    private function denganBawaan(array $data, array $bawaan): array
+    {
+        $data['nama_panggilan'] ??= $data['nama_lengkap'] === null ? null : Str::before($data['nama_lengkap'], ' ');
+        $data['agama'] ??= $bawaan['agama'];
+        $data['tanggal_masuk'] ??= $bawaan['tanggal_masuk'];
+
+        return $data;
     }
 
     /**

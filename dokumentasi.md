@@ -49,6 +49,7 @@ REST API untuk sistem informasi TK Tarbiyatul Athfal 8. Dipakai oleh frontend Ne
 | NIS murid diisi Kepala Sekolah, akun wali dibuat saat NIS diisi (branch `be/nis-manual`) | Selesai bersama FE `fe/nis-manual`, menunggu review. Test SQLite dan MariaDB uji (1248 lolos), Pint, PHPStan, `check:slop`, migrate/rollback di database uji, ekspor `api.json`; lihat Changelog |
 | Formulir data murid sesuai formulir resmi sekolah, berkas fisik, pendaftar mengundurkan diri, wali melengkapi data (branch `be/formulir-murid`) | Fase 2 BE selesai, menunggu review; FE belum dikerjakan. Test SQLite dan MariaDB uji (1305 lolos), Pint, PHPStan, `check:slop`, migrate/rollback dan pemindahan data PPDB lama di database uji, uji curl endpoint baru; lihat Changelog |
 | Perbaikan hasil audit keamanan (branch `be/perbaikan-audit-keamanan`) | Selesai, test SQLite dan MariaDB uji (1321 lolos), Pint, PHPStan, `check:slop`, ekspor `api.json`; menunggu review |
+| Import murid menerima Excel rekapan guru (branch `be/import-excel-guru`; FE `fe/import-excel-guru`) | Selesai, test SQLite (1328 lolos), Pint, PHPStan, `check:slop`, ekspor `api.json`, uji curl dengan file buatan; menunggu review. Alias pekerjaan dan keputusan di bagian "Keputusan menunggu review" menunggu konfirmasi pemilik repo |
 
 Endpoint yang sudah ada (prefix `/api/v1`):
 
@@ -94,6 +95,21 @@ Command (bisa dijalankan manual, semua punya `--dry-run`): `tagihan:generate [--
 ## Keputusan menunggu review
 
 Keputusan yang diambil saat pengerjaan dan belum disetujui pemilik repo. Mohon ditinjau; yang tidak disetujui akan diubah.
+
+### Import murid menerima Excel rekapan guru (branch `be/import-excel-guru`)
+
+Guru tidak bisa memasukkan murid lama karena rekapan mereka hanya 12 kolom dengan judul yang beda dari template. Keputusan pemilik repo: PPDB online tetap wajib lengkap; murid lama diimpor dari Excel guru apa adanya dan dilengkapi wali lewat dashboard (A2.16), dipantau lewat badge dan filter "Data belum lengkap". Wali bisa mengisi semua isian yang masih kosong lewat `PATCH /wali/anak/{id}` (dicek di kode dan dengan test); satu-satunya yang tidak bisa diisi wali adalah data diri lama (nama, nama panggilan, jenis kelamin, tempat dan tanggal lahir, agama, alamat, tanggal masuk), dan semuanya selalu terisi di murid hasil import.
+
+- Tanpa endpoint baru. `POST /murid/import/pratinjau` dan `POST /murid/import` menerima field opsional `agama` (enum `Agama`) dan `tanggal_masuk` (`Y-m-d`, tidak setelah hari ini).
+- Judul dicari di 10 baris pertama (baris pertama berisi `nama_lengkap` dan minimal tiga kolom dikenal, termasuk `nama_lengkap`; kalau tidak ada, baris pertama supaya pesan kolom wajib yang hilang tetap menyebut kolomnya). Judul kosong memakai sub-judul di bawahnya. Alias di `KolomImportMurid::ALIAS_JUDUL`; `pekerjaan` dan `perkerjaan` mengikuti kolom ayah, ibu, atau wali terakhir di kirinya. Baris yang isinya hanya judul dikenal, label tahun ajaran (`\d{4}/\d{4}`), dan baris tanpa data dilewati. `nomor` adalah nomor baris sebenarnya di spreadsheet.
+- Kolom yang harus ada di file turun dari delapan menjadi lima (`KolomImportMurid::WAJIB`: `nama_lengkap`, `jenis_kelamin`, `tempat_lahir`, `tanggal_lahir`, `alamat`). `KolomImportMurid::BAWAAN` memuat tiga kolom wajib terisi yang boleh kosong (`nama_panggilan`, `agama`, `tanggal_masuk`); `SimpanMuridRequest::aturanDataDiri()` tetap mewajibkan delapan field, jadi `POST /murid` dan jalur lain tidak berubah. Template hanya menandai lima kolom itu dengan `*`.
+- Default diterapkan sebelum validasi di `ImportMuridService::denganBawaan()` dan terlihat di `data` respons: `nama_panggilan` kosong = kata pertama `nama_lengkap`; `agama` dan `tanggal_masuk` kosong = field request. Tanpa field itu baris invalid dengan pesan yang menyebut kolom dan pilihannya; tidak ada tebakan diam-diam. Nilai di baris menang.
+- Tanggal teks Indonesia `j F Y` (`4 Desember 2021`, tanpa beda huruf besar) diterima, selain format yang sudah ada. Tanggal yang tidak ada di kalender (`31 Februari 2021`) tetap ditolak.
+- Perilaku template lama yang berubah: pekerjaan ayah, ibu, dan wali di luar daftar tidak lagi ditolak. Urutan: label atau kode `Pekerjaan`, lalu alias (`swasta` jadi `karyawan_swasta`, `wirausaha` jadi `wiraswasta`, `ibu rumah tangga` jadi `mengurus_rumah_tangga`, `pns` jadi `pns_tni_polri`), sisanya yang tidak kosong jadi `lainnya` dengan teks aslinya di `*_pekerjaan_lainnya`. Kalau kolom `*_pekerjaan_lainnya` di baris sudah terisi, isinya menang. Teks lebih dari 100 karakter membuat baris invalid (aturan `max:100` yang sama dengan formulir), bukan dipotong. "Karyawan Swasta" tidak perlu alias karena cocok dengan label enum.
+- Murid tanpa kontak utama mendapat akun "Wali <nama panggilan>" tanpa nomor HP saat NIS diisi; sudah berlaku, hanya ditambah test, tidak diubah.
+- Yang tidak dikerjakan: kolom Induk sebagai NIS (ada impor NIS terpisah), pemecahan RT/RW dari alamat, kabupaten/kota dan provinsi.
+- Batas yang perlu diketahui: hanya sheet pertama di workbook yang dibaca (sheet lain harus dipindah ke depan atau disimpan terpisah); baris tanpa alamat tetap ditolak ("Alamat wajib diisi.") karena alamat bagian dari data diri lama dan wali tidak bisa mengisinya; murid yang muncul di dua blok tahun ajaran ditolak di kemunculan kedua ("Nama lengkap dan tanggal lahir sama dengan baris N.") kecuali ada NISN berbeda.
+- `PROMPT_FE_TK.md` dan `PROMPT_BE_TK.md`: Bagian A disamakan lagi dengan versi BE. Sebelum ini Bagian A di FE tertinggal dari perubahan audit keamanan (A2.2, `PUT /guru/{id}`, `POST /murid/{id}/wali`, `POST /wali/tambah-anak`, `PUT /pengaturan`), jadi ikut terbawa.
 
 ### Perbaikan hasil audit keamanan (branch `be/perbaikan-audit-keamanan`)
 
@@ -1064,6 +1080,16 @@ Diambil selama Fase 3:
   Total 61 akun wali: 44 sudah dipakai, 10 wajib ganti password (`TA20250022`–`TA20250030` dan `TA20270001`), 7 nonaktif (`TA20250004`–`TA20250010`, akun otomatis adik yang ditambahkan ke akun kakaknya). Nama wali dan tanggal lahir anak lain diacak faker setiap seeding. Token Tinker untuk wali tidak diperlukan lagi.
 
 ## Changelog
+
+### Import murid menerima Excel rekapan guru (branch `be/import-excel-guru`, belum commit)
+
+- `app/Support/KolomImportMurid.php`: `WAJIB` jadi lima kolom, konstanta `BAWAAN`, `ALIAS_JUDUL`, `JUDUL_PEKERJAAN`, `JUDUL_DIABAIKAN`, `ALIAS_PEKERJAAN`, `BULAN`; method `kolomDariJudul()`, `judulDikenal()`, `kodePekerjaan()`; petunjuk kolom diperbarui.
+- `app/Services/ImportMuridService.php`: `baca()` dipecah menjadi `cariJudul()`, `petaKolom()`, `isiBaris()`, `hanyaJudul()`, `rapikan()`; nomor baris sebenarnya; `denganBawaan()`; tanggal `j F Y`; pekerjaan teks bebas; `pratinjau()` dan `simpan()` menerima nilai bawaan; pesan agama dan tanggal masuk kosong; pesan kolom wajib dan file kosong disesuaikan.
+- `app/Http/Requests/Murid/ImportMuridRequest.php`: field `agama` dan `tanggal_masuk`, `bawaan()`. `ImportMuridController`: meneruskan nilai bawaan, dokumentasi endpoint.
+- `app/Exports/PetunjukImportMuridSheet.php`: kolom Wajib memuat "Ya, kecuali ada bawaan".
+- `tests/Feature/Murid/ImportMuridTest.php`: tujuh test baru (Excel guru dengan blok ganda dan judul dua baris, simpan dari Excel guru, default dan nilai baris menang, parameter ditolak, pekerjaan alias dan batas 100 karakter, template lama dengan `*`, alur NIS sampai wali melengkapi data) dan lima test lama disesuaikan (tanggal `Mei 2021` sebagai contoh tanggal tidak valid, pesan kolom wajib dan file kosong, judul `agama` tanpa `*`, contoh pilihan di luar daftar memakai status ayah).
+- `PROMPT_BE_TK.md`, `PROMPT_FE_TK.md` (Bagian A identik lagi), `docs/kontrak-api-fitur-baru.md` bagian 4, `storage/api-docs/api.json` (diekspor dengan database SQLite sementara karena MariaDB lokal tidak menyala).
+- Test: `php artisan test --parallel` 1328 lolos (SQLite), Pint, PHPStan, `composer check:slop`. MariaDB tidak diuji karena tidak ada migration, query, atau seeder yang berubah. Uji curl: lihat laporan fase.
 
 ### Sesi berakhir setelah 1 hari tidak dipakai (`main`, belum commit)
 
