@@ -1,0 +1,24 @@
+# Pengganti Caddyfile bawaan image. php_server bawaan menjalankan file *.php apa pun di public/, termasuk yang
+# mungkin masuk lewat public/storage. Di sini hanya index.php yang dijalankan; file lain disajikan apa adanya.
+{
+	skip_install_trust
+	frankenphp
+}
+
+{$SERVER_NAME} {
+	root /app/public
+	encode zstd br gzip
+
+	@statis {
+		file {path}
+		not path *.php */
+	}
+	handle @statis {
+		file_server
+	}
+
+	handle {
+		rewrite * /index.php
+		php
+	}
+}

@@ -27,6 +27,7 @@ RUN composer dump-autoload --optimize --no-dev \
     && ln -sfn ../storage/app/public public/storage \
     && chown -R www-data:www-data storage bootstrap/cache /data /config
 
+COPY docker/Caddyfile /etc/frankenphp/Caddyfile
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint-tkta8
 ENV SERVER_NAME=:8080
 USER www-data
