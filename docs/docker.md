@@ -20,7 +20,7 @@ Revisi sekolah nomor 2. Backend, frontend, queue, scheduler, dan MariaDB berjala
 
 ## File
 
-- `Dockerfile`, `docker/php.ini` (batas sama dengan pool PHP-FPM `tkta8`: unggahan 105 MB, memori 256 MB, 120 detik), `docker/entrypoint.sh`, `.dockerignore`.
+- `Dockerfile`, `docker/Caddyfile` (hanya `index.php` yang dijalankan sebagai PHP; file `*.php` lain di `public/` atau `public/storage` diteruskan ke Laravel dan dijawab 404), `docker/php.ini` (batas sama dengan pool PHP-FPM `tkta8`: unggahan 105 MB, memori 256 MB, 120 detik), `docker/entrypoint.sh`, `.dockerignore`.
 - `deploy/compose.yaml`, `deploy/.env.example`.
 - Repo FE: `Dockerfile`, `.dockerignore`.
 
@@ -64,6 +64,8 @@ Uji seluruh langkah ini dulu di VM `debian-lab`, baru di VPS. Instalasi lama (ko
    - `TRUSTED_PROXIES` = nilai lama ditambah `172.16.0.0/12`: request dari Nginx host masuk ke container lewat gateway jaringan Docker.
    - `BE_API_URL` dari `/var/www/tk/fe/.env.production`; `GOOGLE_CLIENT_ID` yang sama dipakai FE.
    - `FE_DIR=../../fe`.
+   - `DB_HOST=db` (nama service MariaDB di compose), bukan `127.0.0.1`.
+   - Compose memproses `$` di file ini: `DB_PASSWORD=pa$sw0rd` terbaca `pa`. Nilai yang memuat `$` dibungkus kutip tunggal: `DB_PASSWORD='pa$sw0rd'`. Kutip ganda tetap memproses `$`.
 
 4. Build image sebelum aplikasi lama dimatikan, supaya waktu henti hanya selama pindah data:
 
@@ -183,6 +185,6 @@ Lalu jalankan blok rollback di atas. Kode lama di `/var/www/tk/be` harus berada 
 
 ## Yang sudah dan belum diuji
 
-Diuji di laptop (Arch, Docker 29.9, Compose 5.6, tanpa buildx): build kedua image, `up`, migration dan seeder, health dan halaman publik, login Kepala Sekolah lewat BFF FE, unggah gambar lewat `/api/proxy` sampai tersimpan di volume dan tersaji di `/storage`, optimizer gambar FE, notifikasi lewat `queue`, `scheduler` menjalankan `absensi:tandai-tidak-hadir`, data bertahan setelah `down` dan `up`, dump dan impor lewat container, salin storage dengan `docker compose cp`.
+Diuji di laptop (Arch, Docker 29.9, Compose 5.6, tanpa buildx): build kedua image, `up`, migration dan seeder, health dan halaman publik, login Kepala Sekolah lewat BFF FE, unggah gambar lewat `/api/proxy` sampai tersimpan di volume dan tersaji di `/storage`, optimizer gambar FE, notifikasi lewat `queue`, `scheduler` menjalankan `absensi:tandai-tidak-hadir`, data bertahan setelah `down` dan `up`, dump dan impor lewat container, salin storage dengan `docker compose cp`. Diuji ulang 2026-12-05 dengan Caddyfile sendiri: build kedua image dari kode terbaru, migration baru di volume lama, route Laravel dengan query string dan POST, file statis di `/storage`, file `*.php` liar tidak dijalankan.
 
 Belum diuji: Nginx host dengan TLS di depan container, `TRUSTED_PROXIES` dengan request sungguhan dari Nginx, signed URL file private di domain, login Google, impor dump production, dan seluruh langkah pindah di VM `debian-lab`.

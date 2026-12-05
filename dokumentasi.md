@@ -50,6 +50,7 @@ REST API untuk sistem informasi TK Tarbiyatul Athfal 8. Dipakai oleh frontend Ne
 | Formulir data murid sesuai formulir resmi sekolah, berkas fisik, pendaftar mengundurkan diri, wali melengkapi data (branch `be/formulir-murid`) | Fase 2 BE selesai, menunggu review; FE belum dikerjakan. Test SQLite dan MariaDB uji (1305 lolos), Pint, PHPStan, `check:slop`, migrate/rollback dan pemindahan data PPDB lama di database uji, uji curl endpoint baru; lihat Changelog |
 | Perbaikan hasil audit keamanan (branch `be/perbaikan-audit-keamanan`) | Selesai, test SQLite dan MariaDB uji (1321 lolos), Pint, PHPStan, `check:slop`, ekspor `api.json`; menunggu review |
 | Import murid menerima Excel rekapan guru (branch `be/import-excel-guru`; FE `fe/import-excel-guru`) | Selesai, test SQLite (1328 lolos), Pint, PHPStan, `check:slop`, ekspor `api.json`, uji curl dengan file buatan; menunggu review. Alias pekerjaan dan keputusan di bagian "Keputusan menunggu review" menunggu konfirmasi pemilik repo |
+| Caddyfile sendiri untuk image Docker, hanya `index.php` yang dijalankan (branch `be/docker-caddyfile`) | Selesai, menunggu review; test SQLite (1328 lolos), Pint, PHPStan, `check:slop`, build image dan uji curl ke container; lihat Changelog |
 
 Endpoint yang sudah ada (prefix `/api/v1`):
 
@@ -95,6 +96,11 @@ Command (bisa dijalankan manual, semua punya `--dry-run`): `tagihan:generate [--
 ## Keputusan menunggu review
 
 Keputusan yang diambil saat pengerjaan dan belum disetujui pemilik repo. Mohon ditinjau; yang tidak disetujui akan diubah.
+
+### Caddyfile sendiri untuk image Docker (branch `be/docker-caddyfile`)
+
+1. `docker/Caddyfile` menggantikan Caddyfile bawaan FrankenPHP. `php_server` bawaan menjalankan file `*.php` apa pun di `public/`, termasuk lewat symlink `public/storage`; sekarang semua request yang bukan file statis di-rewrite ke `index.php`, dan file `*.php` lain diteruskan ke Laravel (404), tidak dijalankan.
+2. Daftar direktori dimatikan: path yang berakhir `/` selalu ke Laravel.
 
 ### Import murid menerima Excel rekapan guru (branch `be/import-excel-guru`)
 
@@ -1080,6 +1086,13 @@ Diambil selama Fase 3:
   Total 61 akun wali: 44 sudah dipakai, 10 wajib ganti password (`TA20250022`–`TA20250030` dan `TA20270001`), 7 nonaktif (`TA20250004`–`TA20250010`, akun otomatis adik yang ditambahkan ke akun kakaknya). Nama wali dan tanggal lahir anak lain diacak faker setiap seeding. Token Tinker untuk wali tidak diperlukan lagi.
 
 ## Changelog
+
+### Caddyfile sendiri untuk image Docker (branch `be/docker-caddyfile`)
+
+- `docker/Caddyfile` baru, disalin ke `/etc/frankenphp/Caddyfile` di `Dockerfile`. `.dockerignore` mengecualikan `storage/framework/testing`. Dua item ini dari catatan audit keamanan 30 November.
+- `docs/docker.md`: daftar file dan bagian yang sudah diuji.
+- Test: `php artisan test --parallel` 1328 lolos (SQLite), Pint, PHPStan, `composer check:slop`. Kode aplikasi tidak berubah.
+- Uji container di laptop (Docker 29.10): build `tkta8-be` dan `tkta8-fe` dari `main` terbaru, `migrate --force` menjalankan empat migration baru di volume lama, `health` 200, query string dan POST login sampai ke Laravel, `robots.txt` dan file di `/storage` tersaji, `x.php` di storage publik dan `public/lain.php` dijawab 404 tanpa dijalankan, `/storage/` 404, `/index.php/api/v1/health` 200, `app` healthy, FE `/` dan `/login` 200, `queue` dan `scheduler` jalan.
 
 ### Import murid menerima Excel rekapan guru (branch `be/import-excel-guru`, belum commit)
 
