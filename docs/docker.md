@@ -116,11 +116,13 @@ Uji seluruh langkah ini dulu di VM `debian-lab`, baru di VPS. Instalasi lama (ko
    location / {
        proxy_pass http://127.0.0.1:8000;
        proxy_set_header Host $host;
-       proxy_set_header X-Forwarded-For $remote_addr;
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
        proxy_set_header X-Forwarded-Proto $scheme;
        proxy_read_timeout 120s;
    }
    ```
+
+   `X-Forwarded-For` disambung, bukan ditimpa: server FE meneruskan IP pengunjung lewat header ini, dan batas login per IP di BE membacanya. Kalau ditimpa `$remote_addr`, semua login lewat FE terlihat dari IP VPS dan berbagi satu batas. Laravel tetap membaca IP dari kanan dan melewati proxy di `TRUSTED_PROXIES`, jadi IP palsu yang dikirim pengunjung tidak dipakai.
 
    Bagian sertifikat dari certbot dan redirect HTTP ke HTTPS tidak diubah. Site FE tidak berubah karena FE tetap di `127.0.0.1:3000`.
 
@@ -134,7 +136,7 @@ Uji seluruh langkah ini dulu di VM `debian-lab`, baru di VPS. Instalasi lama (ko
     0 3 * * * cd /var/www/tk/be/deploy && docker compose exec -T db sh -c 'mariadb-dump --single-transaction -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"' | gzip > ~/backups/tkta8/tkta8-$(date +\%F).sql.gz && find ~/backups/tkta8 -name '*.sql.gz' -mtime +14 -delete
     ```
 
-11. Periksa: `curl https://api.tarbiyathulathfal8.cloud/api/v1/health`, login Kepala Sekolah (password dan Google), buka foto lama dan file private (foto absensi), unggah foto baru, kirim pengumuman lalu lihat `docker compose logs queue`. Kalau semua baik, `php8.5-fpm` dan MariaDB host boleh dihentikan (`sudo systemctl disable --now php8.5-fpm mariadb`), tetapi jangan dihapus dulu.
+11. Periksa: `curl https://api.tarbiyathulathfal8.cloud/api/v1/health`, login Kepala Sekolah (password dan Google), buka foto lama dan file private (foto absensi), unggah foto baru, kirim pengumuman lalu lihat `docker compose logs queue`. Kalau semua baik dan stabil beberapa hari, matikan hanya pool `tkta8` (`sudo mv /etc/php/8.5/fpm/pool.d/tkta8.conf ~/tkta8.pool.sebelum-docker && sudo systemctl reload php8.5-fpm`). Jangan hentikan `php8.5-fpm` atau MariaDB host: keduanya juga dipakai aplikasi lain di VPS ini (pool `kelas3d`). Database `tkta8` di MariaDB host dibiarkan sebagai cadangan sampai tidak dibutuhkan.
 
 ## Deploy berikutnya
 
@@ -165,7 +167,8 @@ Kalau Docker bermasalah dan belum ada data baru yang penting:
 cd /var/www/tk/be/deploy && docker compose down       # volume tetap ada
 sudo cp ~/tkta8-be.nginx.sebelum-docker /etc/nginx/sites-available/tkta8-be
 sudo nginx -t && sudo systemctl reload nginx
-sudo systemctl enable --now mariadb php8.5-fpm tkta8-queue tkta8-fe
+sudo mv ~/tkta8.pool.sebelum-docker /etc/php/8.5/fpm/pool.d/tkta8.conf 2>/dev/null; sudo systemctl reload php8.5-fpm
+sudo systemctl enable --now tkta8-queue tkta8-fe
 crontab ~/crontab.sebelum-docker
 cd /var/www/tk/be && php artisan up
 ```
@@ -177,7 +180,6 @@ cd /var/www/tk/be/deploy
 docker compose exec -T db sh -c 'mariadb-dump --single-transaction -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"' > ~/kembali-dari-docker.sql
 docker compose cp app:/app/storage/app/. /var/www/tk/be/storage/app/
 sudo chown -R keyens:keyens /var/www/tk/be/storage/app
-sudo systemctl start mariadb
 mariadb -u tkta8 -p tkta8 < ~/kembali-dari-docker.sql
 ```
 
