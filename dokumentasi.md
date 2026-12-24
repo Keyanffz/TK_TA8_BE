@@ -51,6 +51,7 @@ REST API untuk sistem informasi TK Tarbiyatul Athfal 8. Dipakai oleh frontend Ne
 | Perbaikan hasil audit keamanan (branch `be/perbaikan-audit-keamanan`) | Selesai, test SQLite dan MariaDB uji (1321 lolos), Pint, PHPStan, `check:slop`, ekspor `api.json`; menunggu review |
 | Import murid menerima Excel rekapan guru (branch `be/import-excel-guru`; FE `fe/import-excel-guru`) | Selesai, test SQLite (1328 lolos), Pint, PHPStan, `check:slop`, ekspor `api.json`, uji curl dengan file buatan; menunggu review. Alias pekerjaan dan keputusan di bagian "Keputusan menunggu review" menunggu konfirmasi pemilik repo |
 | Caddyfile sendiri untuk image Docker, hanya `index.php` yang dijalankan (branch `be/docker-caddyfile`) | Selesai, menunggu review; test SQLite (1328 lolos), Pint, PHPStan, `check:slop`, build image dan uji curl ke container; lihat Changelog |
+| Perbaikan hasil audit 24 Desember 2026 (branch `be/perbaikan-audit-desember`) | Selesai, menunggu review; test SQLite dan MariaDB 11.8, Pint, PHPStan, `check:slop`, `composer audit`, migrate/rollback dengan data uji, uji HTTP dan Caddyfile di container; lihat Changelog |
 
 Endpoint yang sudah ada (prefix `/api/v1`):
 
@@ -96,6 +97,32 @@ Command (bisa dijalankan manual, semua punya `--dry-run`): `tagihan:generate [--
 ## Keputusan menunggu review
 
 Keputusan yang diambil saat pengerjaan dan belum disetujui pemilik repo. Mohon ditinjau; yang tidak disetujui akan diubah.
+
+### Perbaikan hasil audit 24 Desember 2026 (branch `be/perbaikan-audit-desember`)
+
+Aturan yang berubah atau angka yang kupilih sendiri; yang lain mengikuti saran laporan audit.
+
+1. **Tautan wali**: setelah akun wali seorang anak pernah dipakai, atau Kepala Sekolah pernah menautkan atau melepas walinya, wali lain tidak bisa menambahkan anak itu sendiri (`murid.tautan_wali_dikunci`). Berlaku juga kalau akun lamanya nonaktif atau direset; sebelumnya kedua keadaan itu membuka jalan lagi. Jalan satu-satunya `POST /murid/{id}/wali`, dan **tombolnya belum ada di FE** (T6 di audit FE).
+2. **Batas PPDB**: satu akun wali paling banyak 3 pendaftaran berjalan atau diterima per tahun ajaran, dan 3 per jam. Formulir yang isiannya salah tidak lagi menghabiskan jatah 3 per jam.
+3. **NIK tercatat di PPDB**: satu pesan untuk murid dan pendaftar lain, tanpa menyebut sebabnya. Kepala Sekolah tetap mendapat pesan rinci.
+4. **Batas gagal**: login staff 20/jam per email, password lama 10/jam dan 30/hari, NIK anak 10/hari, cek status PPDB 20/hari per kode, email reset 3/jam. IP yang pernah berhasil masuk punya hitungan sendiri selama 30 hari, jadi pemilik akun tidak ikut terkunci saat akunnya ditebak orang lain. Wali yang IP-nya sering berganti (paket data) tetap bisa tertahan sampai satu jam.
+5. **Wali yang anaknya lulus atau keluar** tidak lagi melihat pengumuman dan kegiatan kelas itu, termasuk yang lama. Anak yang naik atau tinggal kelas tidak terpengaruh.
+6. **Tanggal bayar** paling awal setahun sebelum tahun ajaran tagihannya mulai, supaya pembayaran di muka tetap bisa dicatat.
+7. **Hapus murid** juga ditolak kalau muridnya sudah punya absensi, sama dengan aturan pendaftar yang mundur.
+8. **Batas jumlah isian**: absensi 50, penempatan 50, kelas sasaran pengumuman 50, murid 500, elemen rapor 50. Gambar paling besar 24 megapiksel. File import paling banyak 1000 baris termasuk baris kosong dan 10 MB isi XML.
+9. **Absensi murid pindahan**: absensi yang dicatat kelas lama di suatu tanggal tidak ditimpa dan tidak tampil di kelas baru pada tanggal itu.
+10. **Naik kelas** (disetujui pemilik repo): murid yang sudah diproses naik atau tinggal kelas tetap ditagih, diabsen, dinilai, dan dihitung di kelas lamanya sampai tahun ajaran berikutnya diaktifkan (`KelasMurid::berjalan()`). Meluluskan satu kelas sekaligus tidak menyentuh mereka. Murid yang keluar sesudah itu tidak dihitung di kelas mana pun, dan keluarganya tidak melihat kabar kelas berikutnya.
+11. **Koreksi absen masuk** (disetujui): menjadi izin, sakit, atau tidak hadir menghapus absen pulang di tanggal itu beserta fotonya, dicatat di log `absensi` event `pulang_dihapus`.
+12. **Tagihan bulan ini belum dibuat** (disetujui): `tagihan:periksa-bulan-ini` harian 06:30 memberi tahu Kepala Sekolah sekali per bulan kalau jadwal tanggal 1 terlewat atau belum ada jenis tagihan. Tagihannya tidak dibuat otomatis. Keringanan baru tetap tidak mengubah tagihan lama.
+13. **Paket**: 88 paket diperbarui (Laravel 13.49, Symfony 8.2, Guzzle 8.8); `composer audit` dari 85 advisori menjadi 0.
+
+Tidak dikerjakan, menunggu keputusan pemilik repo:
+
+- Kuota foto per album galeri (S/R audit, keputusan sekolah), host dari `X-Forwarded-Host` (S18, menunggu cek Nginx; langkahnya ada di `docs/docker.md`), dan keaslian lokasi absensi (S17, hanya ditegaskan di dokumentasi).
+
+## Keputusan yang sudah diterapkan
+
+Detail yang diputuskan saat pengerjaan fitur dan fase yang sudah di-merge ke `main`. Semuanya dianggap disetujui pemilik repo karena sudah dipakai; kontrak yang menyertainya ada di Bagian A dan B. Keputusan yang kemudian diubah oleh branch berikutnya diberi tanda "Diubah di …"; penomoran di setiap blok tetap, karena dirujuk dari blok lain.
 
 ### Caddyfile sendiri untuk image Docker (branch `be/docker-caddyfile`)
 
@@ -286,10 +313,6 @@ Acuan: Bagian C dan, sebagai rujukan tambahan, `antislop.md` dan `GUIDE.md` dari
    - Absensi yang sudah tercatat pada tanggal yang kemudian dijadikan libur atau dilepas dari hari sekolah tidak dihapus. `GET /kelas/{id}/absensi-murid` untuk tanggal itu tetap menampilkan statusnya (dengan `bisa_dicatat` false), tetapi rekap dan ekspor hanya menghitung baris yang tanggalnya menurut aturan kelas sekarang adalah hari sekolah dan bukan libur, termasuk `hari_tercatat`. Kalau libur dihapus atau harinya dikembalikan, baris itu dihitung lagi. Pesan `POST /kelas/{id}/libur` menyebut kalau di rentang itu sudah ada absensi tercatat.
    - Tidak ada log aktivitas dan notifikasi untuk perubahan hari sekolah dan libur, sama dengan penyimpanan absensi murid.
    - `POST /kelas/{id}/libur` didokumentasikan lewat atribut `#[Response(201, ...)]`: dengan `@response` di docblock, Scramble menulis 200.
-
-## Keputusan yang sudah diterapkan
-
-Detail yang diputuskan saat pengerjaan fitur dan fase yang sudah di-merge ke `main`. Semuanya dianggap disetujui pemilik repo karena sudah dipakai; kontrak yang menyertainya ada di Bagian A dan B. Keputusan yang kemudian diubah oleh branch berikutnya diberi tanda "Diubah di …"; penomoran di setiap blok tetap, karena dirujuk dari blok lain.
 
 ### Pesan unggahan yang ditolak PHP (branch `ccr-321f1c6b-kacabx`, PR #19)
 
@@ -832,7 +855,7 @@ Middleware:
 - `izin:modul,level` (`EnsureIzin`): Kepala Sekolah lolos, guru butuh izin modul itu di level yang sama atau `kelola`, wali murid ditolak; lewat `IzinKurangException`. Nama modul atau level yang salah ketik memicu error 500. Terdokumentasi di OpenAPI lewat `ResponsErrorRouteExtension`.
 - Policy (`app/Policies`, ditemukan otomatis dari nama model): `KelasPolicy`, `MuridPolicy`, `TagihanPolicy` memeriksa per data dengan scope yang sama seperti daftar (`Kelas::diampuOleh`, `Murid::visibleTo`, `Tagihan::visibleTo`) dan menolak dengan `Response::denyAsNotFound()`. Laravel mengubah penolakan itu menjadi `HttpException` 404 sebelum `ApiExceptionRenderer`, sehingga balasannya 404 `NOT_FOUND` "Data tidak ditemukan.", sama persis dengan id yang memang tidak ada. Setelah `findOrFail`, controller memanggil `Jangkauan::pastikanTerlihat($model)` untuk Policy `view` yang hanya membalas 404, dan `Gate::authorize(...)` untuk aksi yang bisa membalas 403.
 - `signed:relative`: hanya di `GET /media/{token}`.
-- Rate limiter (`AppServiceProvider`): `login-staff` 3/menit per email + IP dan 10/menit per IP, `login-google` 10/menit per IP, `login-wali` 5/menit per username + IP dan 20/menit per IP, `tambah-anak` 5/menit per user, `pendaftaran-publik` 3/jam per IP, `status-pendaftaran` 10/menit per IP, `absen` 10/menit per user, dan `api` 120/menit (per user kalau sudah login, per IP kalau belum) untuk semua endpoint kecuali `/health` dan `/media/{token}`.
+- Rate limiter (`AppServiceProvider`, alias `throttle` ke `BatasiPercobaan`): nama dan angkanya di `PROMPT_BE_TK.md` B7.
 
 ## Auth dan akun
 
@@ -871,8 +894,8 @@ Middleware:
 | `Murid::dataMuridUntuk` (`GET /murid`, detail murid) | semua | izin lihat data murid: semua; lainnya `visibleTo` | anaknya |
 | `Tagihan::visibleTo` | semua | izin lihat keuangan: semua; lainnya: murid yang terlihat (`visibleTo`) | tagihan anaknya |
 | `Pembayaran::visibleTo` | semua | izin lihat keuangan: semua; lainnya: pembayaran dari tagihan yang terlihat (riwayat di detail tagihan) | pembayaran tagihan anaknya |
-| `KegiatanKelas::visibleTo` | semua | kelas yang diampu | kelas yang pernah atau sedang diikuti anaknya |
-| `Rapor::visibleTo` | semua | kelas yang diampu | rapor anaknya berstatus `terbit` |
+| `KegiatanKelas::visibleTo` | semua | kelas yang diampu | kelas yang diikuti anaknya yang masih bersekolah (`Kelas::diikutiAnak`) |
+| `Rapor::visibleTo` | semua | kelas yang diampu | tidak ada |
 | `Pengumuman::visibleTo` (feed) | semua, termasuk draft | izin lihat pengumuman: semua; lainnya: terbit untuk semua / guru / kelas yang diampu / murid di kelasnya, plus tulisannya sendiri (termasuk draft) | terbit untuk semua / wali murid (hanya kalau masih punya anak aktif) / kelas anaknya / anaknya, plus tulisannya sendiri |
 | `Pendaftaran::visibleTo` | semua | tidak ada | miliknya |
 | `Absensi::visibleTo` | semua | izin lihat laporan absensi: semua; lainnya: miliknya | ditolak 403 (`role:`) |
@@ -1086,6 +1109,34 @@ Diambil selama Fase 3:
   Total 61 akun wali: 44 sudah dipakai, 10 wajib ganti password (`TA20250022`–`TA20250030` dan `TA20270001`), 7 nonaktif (`TA20250004`–`TA20250010`, akun otomatis adik yang ditambahkan ke akun kakaknya). Nama wali dan tanggal lahir anak lain diacak faker setiap seeding. Token Tinker untuk wali tidak diperlukan lagi.
 
 ## Changelog
+
+### Perbaikan hasil audit 24 Desember 2026 (branch `be/perbaikan-audit-desember`)
+
+Nomor mengikuti laporan gabungan audit BE.
+
+- Baru: `BatasiPercobaan` (middleware `throttle`, jatah diambil sebelum permintaan diproses), `IpDikenal`, `BatasPiksel`, `MembatasiDaftarIsian`, `LembarImport`.
+- Migration: `ubah_kolasi_email_users_table` (`users.email` ke `utf8mb4_bin`, T2), `tambah_tautan_wali_dikunci_ke_murid_table` (T3; diisi dari akun yang sudah dipakai dan log penautan), `cabut_publik_pengumuman_terbatas` (T6).
+- T1: NIS dengan huruf mirip ditolak sebelum pencarian akun. T4: kepemilikan anak diperiksa sebelum NIK. T5, T7: respons PPDB publik. T8, S7, S8, S15: limiter di `AppServiceProvider`, `Timebox` di reset password.
+- S1: body selain unggahan multipart maksimal 1 MB di `docker/Caddyfile`. S2: dimensi gambar. S3, S11, S13, S14: pembaruan Laravel, `bail`, `max:254`, dan unggahan dibaca dari data tervalidasi. S4: batas jumlah isian. S5: import murid dan NIS. S6: batas PPDB per akun. S9, S10: `docs/docker.md` dan `deploy/.env.example`. S16: `Kelas::diikutiAnak()`. S19: username di notifikasi ke Kepala Sekolah.
+- Integritas data: hapus murid, tagihan sekali bayar, tanda terlambat, pendaftaran NIK sama, login, ganti password, sesuaikan password awal, dan cabut akses susulan memeriksa ulang setelah mengunci baris. Log keringanan menyimpan nilai lama; log `murid` untuk tambah, ubah, hapus. `Tagihan::murid()` dan `Keringanan::murid()` memuat murid terhapus.
+- Dari uji aturan bisnis dan input yang tidak ada di laporan gabungan: menerima pendaftar dengan NIK terpakai, isian berbentuk array, dan id yang terlalu panjang tidak lagi membalas 500; percobaan login bersamaan ikut terhitung.
+- Struktur: foto dihapus lagi kalau penyimpanan data gagal (`MediaService::denganGambar()`), relasi dan scope yang tidak dipakai dihapus, komentar usang diperbaiki, rapor satu kelas tanpa query per murid, JavaScript dompdf dimatikan, `.dockerignore`.
+- File konteks: `CLAUDE.md` tidak lagi mewajibkan membaca kedua dokumen besar sampai habis, ditambah `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/DATABASE.md`, `docs/decisions/`, `docs/prd/`. CI di `.github/workflows/ci.yml`: Pint, PHPStan, `check:slop`, `composer audit`, test SQLite dan MariaDB.
+- `PROMPT_BE_TK.md` diperbarui di A2, A4, A7, B2, B4–B7. Bagian A di `PROMPT_FE_TK.md` dan `src/types/api.d.ts` di repo FE belum ikut disamakan. `storage/api-docs/api.json` diekspor ulang: 137 path yang sama, tambahan `maxItems`, `maxLength`, dan `pattern`.
+- Test: 1.460 lolos di SQLite dan di MariaDB 11.8 (container sementara), Pint, PHPStan, `composer check:slop`. Migration dicoba maju dan mundur dengan data uji. Uji HTTP ke server sementara: login, tambah anak, kwitansi, 240 tebakan bersamaan di MariaDB berhenti di batasnya tanpa balasan 500. Di image Docker: JSON 6 MB dibalas 413, JSON 1 MB aman, gambar 24 megapiksel memakai 130 MB dari 256 MB. 17.500 permintaan berisi input rusak ke semua route: tersisa satu sumber 500 (byte UTF-8 rusak di nama profil lewat form).
+- Audit ulang seluruh kode (53 unit, baca kode), sudah diperbaiki:
+  - Limiter: kode di cek status PPDB dibaca dari query, bukan dari isi JSON; batas gagal per IP untuk cek status dan login wali, per akun untuk tambah anak, dan per hari untuk pendaftaran PPDB; IPv6 per blok /64; kunci `IpDikenal` tidak bisa dipalsukan lewat nama akun; limiter unggah gambar dan ekspor dipasang di semua route sejenis.
+  - NIK di `PATCH /wali/anak/{id}` diperiksa setelah semua isian lain lolos, jadi pesannya tidak bisa dipakai menebak NIK terdaftar tanpa batas.
+  - Melepas wali ikut menutup pendaftaran PPDB anak itu, yang memuat NIS. Alasan mengundurkan diri tidak lagi dikirim ke wali.
+  - Tambah anak menjawab sama untuk tanggal lahir yang salah dan anak yang tautannya dikunci. Mengganti NIS tidak lagi mengirim NIS baru ke akun wali yang sudah dilepas.
+  - Balapan: reset password dengan ganti password wali, absen pulang dengan koreksi absen masuk, dan mengaktifkan murid saat kapasitas kelas tinggal satu.
+  - Log pembayaran, tagihan, dan keringanan ditulis di transaksi yang sama dengan perubahannya, dan perubahan catatan tagihan ikut tercatat. Penggantian email akun masuk log `akun` (`email_diubah`).
+  - Pencarian murid di daftar keuangan dan rapor tidak lagi memakai NISN. Koreksi oleh pemegang izin ditulis "(guru)" di notifikasi, supaya nama profil tidak bisa meniru Kepala Sekolah.
+  - `status` dan `tanggal_keluar` yang dikirim kosong di `PUT /murid/{id}` diabaikan. Koreksi absen, ubah status murid, foto rapor, dan terbit pengumuman membaca ulang barisnya setelah terkunci.
+  - Token dan kunci limiter yang kedaluwarsa dibersihkan tiap hari; `/docs/api` tidak membuat sesi; slug dan daftar pengaturan dibatasi. Unggahan di atas 10 MB hanya diterima Caddy di tiga route foto banyak dan dengan header `Authorization: Bearer`.
+  - Kepala Sekolah wajib memasukkan password saat mengganti email akunnya sendiri (`PUT /guru/{id}`, disetujui Key 2026-12-24). Form di FE belum punya isiannya.
+  - Token reset password dienkripsi di antrean. Import menghitung semua isi `.xlsx` apa pun ekstensinya dan menolak sel di atas 2.000 karakter.
+- Belum: deploy (`php artisan migrate --force`, tiga migration baru) dan cek di VPS.
 
 ### Caddyfile sendiri untuk image Docker (branch `be/docker-caddyfile`)
 
