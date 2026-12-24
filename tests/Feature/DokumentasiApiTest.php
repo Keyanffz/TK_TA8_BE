@@ -12,6 +12,7 @@ use App\Models\WaliMurid;
 use Database\Seeders\PengaturanSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
 
 it('membuka /docs/api di environment selain production', function () {
     $this->get('/docs/api')->assertOk();
@@ -24,6 +25,16 @@ it('menutup /docs/api di production', function () {
 });
 
 /**
+ * Membuat spec butuh sekitar dua detik dan isinya hanya bergantung pada kode, jadi cukup sekali per proses test.
+ */
+function dokumenApi(TestCase $test): array
+{
+    static $dokumen;
+
+    return $dokumen ??= $test->getJson('/docs/api.json')->assertOk()->json();
+}
+
+/**
  * @return list<string>
  */
 function kodeErrorTerdokumentasi(array $operasi, int $status): array
@@ -32,7 +43,7 @@ function kodeErrorTerdokumentasi(array $operasi, int $status): array
 }
 
 it('mendokumentasikan auth Bearer dan format error A7', function () {
-    $dokumen = $this->getJson('/docs/api.json')->assertOk()->json();
+    $dokumen = dokumenApi($this);
     $me = $dokumen['paths']['/auth/me']['get'];
 
     expect($dokumen['servers'][0]['url'])->toEndWith('/api/v1')
@@ -44,7 +55,7 @@ it('mendokumentasikan auth Bearer dan format error A7', function () {
 });
 
 it('mendokumentasikan respons 403 dari middleware role dan status akun', function () {
-    $dokumen = $this->getJson('/docs/api.json')->assertOk()->json();
+    $dokumen = dokumenApi($this);
 
     expect(kodeErrorTerdokumentasi($dokumen['paths']['/auth/me']['get'], 403))
         ->toBe(['ACCOUNT_INACTIVE'])
@@ -63,7 +74,7 @@ it('mendokumentasikan respons 403 dari middleware role dan status akun', functio
 });
 
 it('mendokumentasikan login staff dan login wali sebagai endpoint terpisah', function () {
-    $dokumen = $this->getJson('/docs/api.json')->assertOk()->json();
+    $dokumen = dokumenApi($this);
 
     $staff = $dokumen['paths']['/auth/staff/login']['post'];
     $wali = $dokumen['paths']['/auth/wali/login']['post'];
@@ -82,7 +93,7 @@ it('mendokumentasikan login staff dan login wali sebagai endpoint terpisah', fun
 });
 
 it('mendokumentasikan login Google staff dan tidak lagi memuat pendaftaran atau persetujuan guru', function () {
-    $dokumen = $this->getJson('/docs/api.json')->assertOk()->json();
+    $dokumen = dokumenApi($this);
     $google = $dokumen['paths']['/auth/staff/google']['post'];
 
     expect($google['requestBody']['content']['application/json']['schema']['$ref'])->toBe('#/components/schemas/LoginGoogleRequest')
@@ -101,7 +112,7 @@ it('mendokumentasikan login Google staff dan tidak lagi memuat pendaftaran atau 
 });
 
 it('mendokumentasikan 404 untuk data di luar jangkauan pengguna', function () {
-    $dokumen = $this->getJson('/docs/api.json')->assertOk()->json();
+    $dokumen = dokumenApi($this);
 
     expect(kodeErrorTerdokumentasi($dokumen['paths']['/murid/{id}']['get'], 404))->toBe(['NOT_FOUND'])
         ->and(kodeErrorTerdokumentasi($dokumen['paths']['/kelas/{id}']['get'], 404))->toBe(['NOT_FOUND'])
@@ -114,7 +125,7 @@ it('mendokumentasikan 404 untuk data di luar jangkauan pengguna', function () {
 });
 
 it('mendokumentasikan respons file hanya dengan tipe file, dan 403 hanya untuk bukti transfer lama', function () {
-    $dokumen = $this->getJson('/docs/api.json')->assertOk()->json();
+    $dokumen = dokumenApi($this);
     $tipeFile = [
         '/pembayaran/{id}/bukti' => 'image/jpeg',
         '/pembayaran/{id}/kwitansi' => 'application/pdf',
@@ -137,7 +148,7 @@ it('mendokumentasikan respons file hanya dengan tipe file, dan 403 hanya untuk b
 });
 
 it('mendokumentasikan absensi: unggahan multipart, batas role, dan status yang bisa null', function () {
-    $dokumen = $this->getJson('/docs/api.json')->assertOk()->json();
+    $dokumen = dokumenApi($this);
     $absen = $dokumen['paths']['/absensi']['post'];
     $skema = $dokumen['components']['schemas'];
 
@@ -170,7 +181,7 @@ it('mendokumentasikan absensi: unggahan multipart, batas role, dan status yang b
 });
 
 it('mendokumentasikan tipe item array bertingkat dan url file yang bisa null', function () {
-    $skema = $this->getJson('/docs/api.json')->assertOk()->json('components.schemas');
+    $skema = dokumenApi($this)['components']['schemas'];
 
     expect($skema['KegiatanKelasResource']['properties']['foto']['items']['properties'])->toHaveKeys(['id', 'url', 'caption', 'urutan'])
         ->and($skema['MuridDetailResource']['properties']['wali']['items']['properties'])->toHaveKey('hubungan')
@@ -200,7 +211,7 @@ function skemaAllOf(mixed $node, string $jalur = ''): array
 }
 
 it('mereferensikan skema Resource langsung tanpa allOf berisi objek kosong', function () {
-    $dokumen = $this->getJson('/docs/api.json')->assertOk()->json();
+    $dokumen = dokumenApi($this);
     $data = fn (string $path) => $dokumen['paths'][$path]['get']['responses'][200]['content']['application/json']['schema']['properties']['data'];
     $wali = $data('/dashboard')['anyOf'][2]['properties'];
 
@@ -219,7 +230,7 @@ it('mereferensikan skema Resource langsung tanpa allOf berisi objek kosong', fun
 });
 
 it('mewajibkan field relasi yang selalu dikirim dan membiarkan opsional hanya field yang bergantung role', function () {
-    $skema = $this->getJson('/docs/api.json')->assertOk()->json('components.schemas');
+    $skema = dokumenApi($this)['components']['schemas'];
     $opsional = fn (string $nama) => array_values(array_diff(array_keys($skema[$nama]['properties']), $skema[$nama]['required']));
 
     expect($skema['TagihanResource']['required'])->toContain('murid', 'jenis_tagihan')
@@ -237,7 +248,7 @@ it('mewajibkan field relasi yang selalu dikirim dan membiarkan opsional hanya fi
 });
 
 it('mendokumentasikan jenis notifikasi sebagai enum dan rapor PDF sebagai file', function () {
-    $dokumen = $this->getJson('/docs/api.json')->assertOk()->json();
+    $dokumen = dokumenApi($this);
 
     expect($dokumen['components']['schemas']['NotifikasiResource']['properties']['jenis'])->toBe(['$ref' => '#/components/schemas/JenisNotifikasi'])
         ->and($dokumen['components']['schemas']['JenisNotifikasi']['enum'])->toContain('tagihan_tertunda', 'rapor_terbit', 'pengumuman_baru')
@@ -247,7 +258,7 @@ it('mendokumentasikan jenis notifikasi sebagai enum dan rapor PDF sebagai file',
 });
 
 it('mendokumentasikan endpoint publik tanpa auth dan dashboard sebagai gabungan tiga bentuk role', function () {
-    $dokumen = $this->getJson('/docs/api.json')->assertOk()->json();
+    $dokumen = dokumenApi($this);
     $dashboard = $dokumen['paths']['/dashboard']['get']['responses'][200]['content']['application/json']['schema']['properties']['data'];
 
     foreach (['/public/profil', '/public/pengumuman', '/public/pengumuman/{slug}/lampiran', '/public/agenda', '/public/galeri', '/public/guru', '/public/ppdb'] as $path) {
@@ -267,7 +278,7 @@ it('mendokumentasikan endpoint publik tanpa auth dan dashboard sebagai gabungan 
 });
 
 it('mendokumentasikan meta paginasi sebagai angka di semua endpoint berpaginasi', function () {
-    $dokumen = $this->getJson('/docs/api.json')->assertOk()->json();
+    $dokumen = dokumenApi($this);
     $berpaginasi = [];
 
     foreach ($dokumen['paths'] as $path => $operasi) {
@@ -285,7 +296,7 @@ it('mendokumentasikan meta paginasi sebagai angka di semua endpoint berpaginasi'
 });
 
 it('mencocokkan respons daftar berpaginasi dengan dokumentasinya, termasuk meta', function () {
-    $dokumen = $this->getJson('/docs/api.json')->assertOk()->json();
+    $dokumen = dokumenApi($this);
     Agenda::factory()->create();
     Pengumuman::factory()->count(2)->create(['is_publik' => true]);
 
@@ -303,7 +314,7 @@ it('mendokumentasikan GET /public/profil sesuai kunci pengaturan dan respons seb
         'landing.fasilitas' => [['nama' => 'Taman bermain']],
         'landing.keunggulan' => [['judul' => 'Guru berpengalaman', 'deskripsi' => 'Rata-rata mengajar lebih dari sepuluh tahun.', 'ikon' => 'award']],
     ]])->assertOk();
-    $dokumen = $this->getJson('/docs/api.json')->assertOk()->json();
+    $dokumen = dokumenApi($this);
     $skema = skemaSukses($dokumen, '/public/profil')['properties']['data'];
 
     expect(array_keys($skema['properties']))->toBe([
@@ -321,7 +332,7 @@ it('mendokumentasikan GET /public/profil sesuai kunci pengaturan dan respons seb
 });
 
 it('mendokumentasikan id kelas di data anak, murid, dan tagihan sebagai angka sesuai respons', function () {
-    $dokumen = $this->getJson('/docs/api.json')->assertOk()->json();
+    $dokumen = dokumenApi($this);
     $skema = $dokumen['components']['schemas'];
 
     expect($skema['AnakWaliResource']['properties']['kelas']['properties']['id']['type'])->toBe('integer')
@@ -361,7 +372,7 @@ function skemaBodyRequest(array $dokumen, string $path, string $metode): array
 }
 
 it('mendokumentasikan PUT /kegiatan/{id} tanpa kelas_id dan foto, sesuai validasinya', function () {
-    $dokumen = $this->getJson('/docs/api.json')->assertOk()->json();
+    $dokumen = dokumenApi($this);
 
     $perbarui = skemaBodyRequest($dokumen, '/kegiatan/{id}', 'put');
     $simpan = skemaBodyRequest($dokumen, '/kegiatan', 'post');
@@ -375,7 +386,7 @@ it('mendokumentasikan PUT /kegiatan/{id} tanpa kelas_id dan foto, sesuai validas
 });
 
 it('mendokumentasikan status murid sebagai enum wajib hanya di PATCH /murid/{id}/status', function () {
-    $dokumen = $this->getJson('/docs/api.json')->assertOk()->json();
+    $dokumen = dokumenApi($this);
 
     $status = skemaBodyRequest($dokumen, '/murid/{id}/status', 'patch')['skema'];
     $perbarui = skemaBodyRequest($dokumen, '/murid/{id}', 'put')['skema'];
@@ -403,7 +414,7 @@ it('mendokumentasikan lampiran pengumuman sebagai objek nullable yang selalu ada
         'lampiran' => UploadedFile::fake()->create('Jadwal PPDB.pdf', 200, 'application/pdf'),
     ])->assertCreated();
     Pengumuman::factory()->create(['is_publik' => true]);
-    $dokumen = $this->getJson('/docs/api.json')->assertOk()->json();
+    $dokumen = dokumenApi($this);
     $skema = $dokumen['components']['schemas'];
 
     foreach (['PengumumanResource', 'PengumumanPublikResource'] as $nama) {
@@ -431,4 +442,8 @@ it('mendokumentasikan lampiran pengumuman sebagai objek nullable yang selalu ada
         ->and(collect($publik['data'])->pluck('lampiran.jenis')->all())->toEqualCanonicalizing(['pdf', null])
         ->and(selisihDenganSkema($privat, skemaSukses($dokumen, '/pengumuman'), $dokumen, 'respons'))->toBe([])
         ->and(selisihDenganSkema($publik, skemaSukses($dokumen, '/public/pengumuman'), $dokumen, 'respons'))->toBe([]);
+});
+
+it('tidak membuat sesi untuk pengunjung dokumentasi API', function () {
+    $this->get('/docs/api')->assertOk()->assertCookieMissing(config('session.cookie'));
 });

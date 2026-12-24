@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\LevelIzin;
 use App\Enums\MetodeBayar;
+use App\Enums\ModulIzin;
 use App\Enums\Role;
 use App\Enums\StatusAkun;
 use App\Enums\StatusPembayaran;
@@ -87,7 +89,7 @@ it('mengisi data demo sesuai B8', function () {
 
     expect($kelasAktif->pluck('nama')->sort()->values()->all())->toBe(['TK A1', 'TK A2', 'TK B1', 'TK B2'])
         ->and($guruAktif->count())->toBe(6)
-        ->and(User::query()->where('role', Role::Guru)->petugasKeuanganAktif()->pluck('email')->all())->toBe(['siti.rahmawati@guru.tkta8.test'])
+        ->and(User::query()->whereHas('guru.izin', fn ($izin) => $izin->where('modul', ModulIzin::Keuangan)->where('level', LevelIzin::Kelola))->pluck('email')->all())->toBe(['siti.rahmawati@guru.tkta8.test'])
         ->and(IzinGuru::query()->count())->toBe(3)
         ->and(User::query()->where('role', Role::Guru)->where('status', StatusAkun::Nonaktif)->count())->toBe(1)
         ->and(User::query()->where('role', Role::Guru)->whereNotNull('password')->exists())->toBeFalse()
