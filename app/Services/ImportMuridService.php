@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Support\FormulirMurid;
 use App\Support\KelengkapanFormulir;
 use App\Support\KolomImportMurid;
+use App\Support\LembarImport;
 use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -27,10 +28,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\ValidationException;
-use Maatwebsite\Excel\Concerns\Import;
 use Maatwebsite\Excel\Excel as JenisFile;
-use Maatwebsite\Excel\Facades\Excel;
-use PhpOffice\PhpSpreadsheet\Exception as SpreadsheetException;
 use PhpOffice\PhpSpreadsheet\Shared\Date as TanggalExcel;
 
 /**
@@ -152,12 +150,7 @@ class ImportMuridService
     {
         $jenis = Str::lower($file->getClientOriginalExtension()) === 'csv' ? JenisFile::CSV : JenisFile::XLSX;
 
-        try {
-            $sel = array_values(Excel::toArray(new class implements Import {}, $file, null, $jenis)[0] ?? []);
-        } catch (SpreadsheetException) {
-            throw ValidationException::withMessages(['file' => 'File tidak bisa dibaca. Pastikan file berformat .xlsx atau .csv, misalnya hasil isian template.']);
-        }
-
+        $sel = LembarImport::baca($file, $jenis, 'File tidak bisa dibaca. Pastikan file berformat .xlsx atau .csv, misalnya hasil isian template.');
         $indeksJudul = $this->cariJudul($sel);
         $peta = $this->petaKolom($sel[$indeksJudul] ?? [], $sel[$indeksJudul + 1] ?? []);
         $kurang = array_diff(KolomImportMurid::WAJIB, array_keys($peta));

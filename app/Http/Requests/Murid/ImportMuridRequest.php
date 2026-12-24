@@ -60,7 +60,7 @@ class ImportMuridRequest extends FormRequest
 
     public function berkas(): UploadedFile
     {
-        $file = $this->file('file');
+        $file = $this->validated('file');
 
         return $file instanceof UploadedFile ? $file : throw new LogicException('File sudah divalidasi wajib ada.');
     }
