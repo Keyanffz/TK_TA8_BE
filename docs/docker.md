@@ -20,7 +20,7 @@ Revisi sekolah nomor 2. Backend, frontend, queue, scheduler, dan MariaDB berjala
 
 ## File
 
-- `Dockerfile`, `docker/Caddyfile` (hanya `index.php` yang dijalankan sebagai PHP; file `*.php` lain di `public/` atau `public/storage` diteruskan ke Laravel dan dijawab 404), `docker/php.ini` (batas sama dengan pool PHP-FPM `tkta8`: unggahan 105 MB, memori 256 MB, 120 detik), `docker/entrypoint.sh`, `.dockerignore`.
+- `Dockerfile`, `docker/Caddyfile` (hanya `index.php` yang dijalankan sebagai PHP; file `*.php` lain di `public/` atau `public/storage` diteruskan ke Laravel dan dijawab 404; body selain unggahan multipart dibatasi 1 MB, lebih dari itu dijawab 413), `docker/php.ini` (batas sama dengan pool PHP-FPM `tkta8`: unggahan 105 MB, memori 256 MB, 120 detik), `docker/entrypoint.sh`, `.dockerignore`.
 - `deploy/compose.yaml`, `deploy/.env.example`.
 - Repo FE: `Dockerfile`, `.dockerignore`.
 
@@ -31,7 +31,7 @@ Perintah di bawah dijalankan dari folder `deploy/`.
 Kedua repo bersebelahan (`TK_TA8_BE` dan `TK_TA8_FE`), port 3000 dan 8000 sedang kosong.
 
 ```bash
-cp .env.example .env
+install -m 600 .env.example .env
 php ../artisan key:generate --show   # salin hasilnya ke APP_KEY
 ```
 
@@ -59,7 +59,7 @@ Uji seluruh langkah ini dulu di VM `debian-lab`, baru di VPS. Instalasi lama (ko
    crontab -l > ~/crontab.sebelum-docker
    ```
 
-3. Tarik kode kedua repo (`git pull` di `/var/www/tk/be` dan `/var/www/tk/fe`). Buat `deploy/.env` dari `.env.example`:
+3. Tarik kode kedua repo (`git pull` di `/var/www/tk/be` dan `/var/www/tk/fe`). Buat `deploy/.env` dengan `install -m 600 .env.example .env`, supaya hanya user deploy yang bisa membacanya (periksa dengan `stat -c '%a %U' .env`, harus `600`). `SUPERADMIN_PASSWORD` tidak perlu diisi karena akunnya sudah ada di database:
    - `APP_KEY`, `MAIL_*`, `GOOGLE_CLIENT_ID`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` disalin dari `/var/www/tk/be/.env`. `APP_KEY` harus sama; kalau berganti, data terenkripsi lama tidak terbaca.
    - `TRUSTED_PROXIES` = nilai lama ditambah `172.16.0.0/12`: request dari Nginx host masuk ke container lewat gateway jaringan Docker.
    - `BE_API_URL` dari `/var/www/tk/fe/.env.production`; `GOOGLE_CLIENT_ID` yang sama dipakai FE.
@@ -123,6 +123,10 @@ Uji seluruh langkah ini dulu di VM `debian-lab`, baru di VPS. Instalasi lama (ko
    ```
 
    `X-Forwarded-For` disambung, bukan ditimpa: server FE meneruskan IP pengunjung lewat header ini, dan batas login per IP di BE membacanya. Kalau ditimpa `$remote_addr`, semua login lewat FE terlihat dari IP VPS dan berbagi satu batas. Laravel tetap membaca IP dari kanan dan melewati proxy di `TRUSTED_PROXIES`, jadi IP palsu yang dikirim pengunjung tidak dipakai.
+
+   Header lain dari pengunjung diteruskan Nginx apa adanya, termasuk `X-Forwarded-Host`, dan aplikasi mempercayainya karena datang dari proxy yang terdaftar. Tambahkan `proxy_set_header X-Forwarded-Host $host;` supaya host di tautan file selalu domain API.
+
+   Aplikasi mempercayai IP pengunjung dari semua proses yang bisa membuka `127.0.0.1:8000`, jadi pengguna lain di VPS yang sama bisa memalsukannya. Batas gagal login dihitung juga per akun tanpa IP, sehingga pemalsuan itu tidak menambah jatah tebakan ke satu akun.
 
    Bagian sertifikat dari certbot dan redirect HTTP ke HTTPS tidak diubah. Site FE tidak berubah karena FE tetap di `127.0.0.1:3000`.
 

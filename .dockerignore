@@ -15,5 +15,9 @@ storage/api-docs
 bootstrap/cache/*.php
 tests
 deploy
+# Catatan lokal di laptop; tidak di-commit, tetapi ikut tersalin kalau image dibuat dari sini.
+anti-slop
+belajar-nginx.md
+migrasi-hostinger
 .phpunit.cache
 .claude
