@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Services\BerkasFisikService;
 use App\Services\PendaftaranService;
 use App\Support\ApiResponse;
+use App\Support\IpDikenal;
 use App\Support\Jangkauan;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Database\Eloquent\Builder;
@@ -80,7 +81,8 @@ class PendaftaranController extends Controller
      * Wali yang sudah login mendaftarkan kakak/adik untuk tahun ajaran PPDB di pengaturan. Tanpa unggahan; akta
      * kelahiran dan kartu keluarga dibawa ke sekolah. Formulir wajib lengkap dan `pernyataan` wajib dicentang. Ditolak
      * kalau PPDB ditutup, kuota penuh, atau NIK anak sudah punya pendaftaran yang sedang diproses atau diterima atau
-     * sudah menjadi murid. Anak yang diterima ditautkan ke akun ini dengan `hubungan`.
+     * sudah menjadi murid. Satu akun paling banyak punya 3 pendaftaran berjalan atau diterima per tahun ajaran, dan 3
+     * pendaftaran per jam. Anak yang diterima ditautkan ke akun ini dengan `hubungan`.
      */
     public function store(BuatPendaftaranRequest $request, #[CurrentUser] User $user): JsonResponse
     {
@@ -95,12 +97,13 @@ class PendaftaranController extends Controller
 
     /**
      * Pendaftaran PPDB tanpa login, dengan isian dan aturan yang sama seperti `POST /pendaftaran` tanpa `hubungan`.
-     * Dibatasi 3 pendaftaran per jam per IP. Simpan `kode` untuk mengecek status lewat `GET /public/pendaftaran/status`.
+     * Dibatasi 3 pendaftaran per jam per IP; formulir yang isiannya masih salah tidak dihitung. Simpan `kode` untuk mengecek status lewat `GET /public/pendaftaran/status`.
      * Kalau diterima, sekolah membuatkan akun wali dengan username NIS anak untuk kontak utama formulir.
      */
     public function storePublik(BuatPendaftaranRequest $request): JsonResponse
     {
         $pendaftaran = $this->pendaftaranService->daftar(null, $request->dataPendaftaran());
+        IpDikenal::ingat("ppdb:{$pendaftaran->kode}", $request->ip());
 
         return ApiResponse::success(
             new PendaftaranPublikResource($pendaftaran->load('tahunAjaran')),
@@ -111,12 +114,13 @@ class PendaftaranController extends Controller
 
     /**
      * Status pendaftaran tanpa login dari kode pendaftaran dan tanggal lahir anak. Kode atau tanggal lahir yang
-     * tidak cocok dibalas 404. Dibatasi 10 percobaan per menit per IP.
+     * tidak cocok dibalas 404. Dibatasi 10 percobaan per menit per IP dan 20 kegagalan per hari per kode.
      */
     public function statusPublik(StatusPendaftaranPublikRequest $request): JsonResponse
     {
         $pendaftaran = $this->pendaftaranService->cariUntukPublik($request->string('kode')->toString(), $request->tanggalLahir())
             ?? throw new ModelNotFoundException;
+        IpDikenal::ingat("ppdb:{$pendaftaran->kode}", $request->ip());
 
         return ApiResponse::success(new PendaftaranPublikResource($pendaftaran));
     }

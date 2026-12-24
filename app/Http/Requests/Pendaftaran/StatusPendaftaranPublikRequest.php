@@ -10,8 +10,13 @@ class StatusPendaftaranPublikRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         if (is_string($this->query('kode'))) {
-            $this->merge(['kode' => strtoupper(trim($this->query('kode')))]);
+            $this->merge(['kode' => self::normalkanKode($this->query('kode'))]);
         }
+    }
+
+    public static function normalkanKode(string $kode): string
+    {
+        return strtoupper(trim($kode));
     }
 
     /**

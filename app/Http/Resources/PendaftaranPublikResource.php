@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\StatusPendaftaran;
 use App\Models\Pendaftaran;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -26,8 +27,12 @@ class PendaftaranPublikResource extends JsonResource
             'nama_panggilan' => $this->nama_panggilan,
             'tingkat_tujuan' => $this->tingkat_tujuan,
             'tahun_ajaran' => ['id' => $this->tahunAjaran->id, 'nama' => $this->tahunAjaran->nama],
-            /** Alasan penolakan. */
-            'catatan' => $this->catatan,
+            /**
+             * Alasan penolakan; null untuk status lain. Alasan mengundurkan diri hanya catatan sekolah.
+             *
+             * @var string|null
+             */
+            'catatan' => $this->status === StatusPendaftaran::Ditolak ? $this->catatan : null,
             'diproses_at' => $this->diproses_at,
             'created_at' => $this->created_at,
         ];

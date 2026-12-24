@@ -2,6 +2,8 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\Role;
+use App\Enums\StatusPendaftaran;
 use App\Models\Pendaftaran;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -34,8 +36,8 @@ class PendaftaranResource extends JsonResource
             'tanggal_lahir' => $this->tanggal_lahir->toDateString(),
             'agama' => $this->agama,
             'alamat' => $this->alamat,
-            /** Alasan penolakan atau alasan mengundurkan diri. */
-            'catatan' => $this->catatan,
+            /** Alasan penolakan. Alasan mengundurkan diri hanya catatan sekolah: null untuk wali. */
+            'catatan' => $this->status === StatusPendaftaran::MengundurkanDiri && $request->user()?->role !== Role::SuperAdmin ? null : $this->catatan,
             /**
              * Murid yang dibuat saat pendaftaran diterima.
              *
