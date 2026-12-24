@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Tagihan;
 
+use App\Http\Requests\Concerns\MembatasiDaftarIsian;
+use App\Http\Requests\Murid\UbahStatusMassalRequest;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -12,6 +14,8 @@ use Illuminate\Validation\Rule;
  */
 class BuatTagihanSekaliRequest extends FormRequest
 {
+    use MembatasiDaftarIsian;
+
     /**
      * @return array<string, mixed>
      */
@@ -19,8 +23,8 @@ class BuatTagihanSekaliRequest extends FormRequest
     {
         return [
             'jenis_tagihan_id' => ['required', 'integer', Rule::exists('jenis_tagihan', 'id')],
-            'murid_ids' => ['required_without:kelas_id', 'prohibits:kelas_id', 'array', 'min:1'],
-            'murid_ids.*' => ['integer', 'distinct', Rule::exists('murid', 'id')->withoutTrashed()],
+            'murid_ids' => ['required_without:kelas_id', 'prohibits:kelas_id', 'array', 'min:1', 'max:'.UbahStatusMassalRequest::MAKSIMAL_MURID],
+            'murid_ids.*' => ['bail', 'integer', 'distinct', Rule::exists('murid', 'id')->withoutTrashed()],
             'kelas_id' => ['required_without:murid_ids', 'integer', Rule::exists('kelas', 'id')],
             'jatuh_tempo' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
         ];

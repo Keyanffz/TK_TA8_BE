@@ -7,6 +7,7 @@ use App\Models\Murid;
 use App\Models\Tagihan;
 use App\Models\TahunAjaran;
 use App\Models\User;
+use Spatie\Activitylog\Models\Activity;
 
 beforeEach(function () {
     $this->kepsek = buatKepalaSekolah();
@@ -183,7 +184,7 @@ it('membolehkan keringanan nominal lebih dari 100', function () {
 
 it('memfilter dan menghapus keringanan', function () {
     $keringanan = Keringanan::factory()->for($this->murid)->for($this->spp)->create();
-    Keringanan::factory()->create();
+    Keringanan::factory()->for(Murid::factory()->create(['nama_lengkap' => 'Bima Saputra', 'nama_panggilan' => 'Bima']))->create();
 
     $this->actingAs($this->bendahara)->getJson("/api/v1/keringanan?filter[murid_id]={$this->murid->id}")
         ->assertJsonCount(1, 'data')
@@ -192,4 +193,36 @@ it('memfilter dan menghapus keringanan', function () {
 
     $this->deleteJson("/api/v1/keringanan/{$keringanan->id}")->assertOk();
     expect(Keringanan::query()->find($keringanan->id))->toBeNull();
+});
+
+it('mencatat nilai lama dan baru saat keringanan diubah', function () {
+    $keringanan = Keringanan::factory()->for($this->murid)->for($this->spp)
+        ->create(['tipe' => 'nominal', 'nilai' => 50000, 'alasan' => 'Anak guru', 'berlaku_mulai' => '2026-07-01', 'berlaku_sampai' => null]);
+
+    $this->actingAs($this->bendahara)->putJson("/api/v1/keringanan/{$keringanan->id}", [
+        'murid_id' => $this->murid->id, 'jenis_tagihan_id' => $this->spp->id, 'tipe' => 'nominal', 'nilai' => 90000, 'alasan' => 'Yatim', 'berlaku_mulai' => '2026-08-01',
+    ])->assertOk()->assertJsonPath('data.nilai', 90000);
+
+    $isi = Activity::query()->where('log_name', 'keringanan')->where('event', 'diubah')->sole()->properties;
+    expect($isi['nilai'])->toBe(90000)
+        ->and($isi['alasan'])->toBe('Yatim')
+        ->and($isi['sebelum'])->toMatchArray(['nilai' => 50000, 'alasan' => 'Anak guru', 'berlaku_mulai' => '2026-07-01', 'berlaku_sampai' => null]);
+});
+
+it('tetap menampilkan dan mencatat keringanan murid yang sudah dihapus', function () {
+    $keringanan = Keringanan::factory()->for($this->murid)->for($this->spp)->create();
+    $this->actingAs($this->kepsek)->deleteJson("/api/v1/murid/{$this->murid->id}")->assertOk();
+
+    $this->getJson('/api/v1/keringanan')->assertOk()->assertJsonPath('data.0.murid.nama_lengkap', 'Aisyah Putri');
+    $this->deleteJson("/api/v1/keringanan/{$keringanan->id}")->assertOk();
+    expect(Activity::query()->where('log_name', 'keringanan')->where('event', 'dihapus')->sole()->description)->toContain('Aisyah Putri');
+});
+
+it('tetap menampilkan dan mengekspor tagihan lama milik murid yang terhapus', function () {
+    $tagihan = Tagihan::factory()->for($this->murid)->for($this->spp)->create(['jatuh_tempo' => '2026-10-10', 'periode' => '2026-10-01']);
+    $this->murid->delete();
+
+    $this->actingAs($this->kepsek)->getJson("/api/v1/tagihan/{$tagihan->id}")->assertOk()->assertJsonPath('data.murid.nama_lengkap', 'Aisyah Putri');
+    $this->getJson('/api/v1/laporan/keuangan?dari=2026-10-01&sampai=2026-10-31')->assertOk();
+    $this->get('/api/v1/laporan/keuangan/export?dari=2026-10-01&sampai=2026-10-31')->assertOk();
 });

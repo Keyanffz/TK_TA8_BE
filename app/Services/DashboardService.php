@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Enums\NadaInfo;
 use App\Enums\Role;
 use App\Enums\StatusAkun;
-use App\Enums\StatusKelasMurid;
 use App\Enums\StatusMurid;
 use App\Enums\StatusPendaftaran;
 use App\Enums\StatusRapor;
@@ -113,7 +112,7 @@ class DashboardService
             ->toBase()->selectRaw('status, count(*) as jumlah')->groupBy('status')->pluck('jumlah', 'status');
         $tagihanBulanIni = Tagihan::query()->where('status', '!=', StatusTagihan::Dibatalkan)
             ->whereBetween('jatuh_tempo', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])
-            ->whereIn('murid_id', KelasMurid::query()->whereIn('kelas_id', $kelasIds)->where('status', StatusKelasMurid::Aktif)->select('murid_id'))
+            ->whereIn('murid_id', KelasMurid::query()->berjalan()->whereIn('kelas_id', $kelasIds)->select('murid_id'))
             ->pluck('status');
         $lunas = $tagihanBulanIni->filter(fn (StatusTagihan $status): bool => $status === StatusTagihan::Lunas)->count();
 
@@ -166,7 +165,7 @@ class DashboardService
             'tagihan_aktif' => TagihanResource::collection($tagihan),
             'total_belum_bayar' => (int) $tagihan->sum(fn (Tagihan $satu): int => $satu->sisa()),
             'kegiatan_terbaru' => KegiatanKelasResource::collection(
-                KegiatanKelas::query()->whereHas('kelas.murid', fn (Builder $murid) => $murid->whereKey($anakId))
+                KegiatanKelas::query()->whereHas('kelas.kelasMurid', fn (Builder $penempatan) => $penempatan->masihBersekolah()->where('murid_id', $anakId))
                     ->with(['kelas', 'guru.user', 'foto'])->latest('tanggal')->latest('id')->limit(self::JUMLAH_DAFTAR)->get(),
             ),
             'pengumuman_terbaru' => $this->pengumumanTerbaru($user),

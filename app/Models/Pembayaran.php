@@ -13,8 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
-    'kode', 'tagihan_id', 'dibayar_oleh', 'metode', 'jumlah', 'tanggal_bayar', 'bukti_path',
-    'bank_pengirim', 'nama_pengirim', 'status', 'alasan_penolakan', 'diverifikasi_oleh', 'diverifikasi_at',
+    'kode', 'tagihan_id', 'metode', 'jumlah', 'tanggal_bayar', 'status', 'diverifikasi_oleh', 'diverifikasi_at',
     'alasan_pembatalan', 'dibatalkan_oleh', 'dibatalkan_at',
 ])]
 class Pembayaran extends Model

@@ -37,7 +37,7 @@ class GenerateTagihanCommand extends Command
             // Hanya bentuk yang dijalankan scheduler (bulan berjalan, bukan simulasi) yang diberitahukan;
             // orang yang menjalankan dengan --periode sudah melihat pesannya di terminal.
             if (! is_string($opsiPeriode) && ! $simulasi) {
-                Notification::send(User::query()->kepalaSekolahAktif()->get(), new TagihanTertundaNotification($e));
+                Notification::send(User::query()->kepalaSekolahAktif()->get(), TagihanTertundaNotification::diLuarTahunAjaran($e));
             }
 
             return self::FAILURE;

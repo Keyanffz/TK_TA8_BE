@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\PeriodeTagihan;
-use App\Enums\StatusKelasMurid;
 use App\Enums\StatusMurid;
 use App\Enums\StatusTagihan;
 use App\Enums\TipeKeringanan;
@@ -108,9 +107,11 @@ class TagihanService
         }
 
         $hariIni = now()->startOfDay();
-        $murid = Murid::query()->whereKey($muridIds)->with('kelasAktif')->get();
 
-        $dibuat = DB::transaction(function () use ($jenis, $murid, $jatuhTempo, $pembuat, $hariIni): Collection {
+        $dibuat = DB::transaction(function () use ($jenis, $muridIds, $jatuhTempo, $pembuat, $hariIni): Collection {
+            // Unique index tidak menjaga tagihan sekali bayar (periode kosong), jadi dua permintaan bersamaan untuk murid yang
+            // sama harus bergiliran di baris muridnya.
+            $murid = Murid::query()->whereKey($muridIds)->with('kelasAktif')->orderBy('id')->lockForUpdate()->get();
             $nomor = NomorUrut::berikutnya(Tagihan::query(), 'kode', self::awalanKode($hariIni), self::DIGIT_KODE);
             $sudahPunya = Tagihan::query()->where('jenis_tagihan_id', $jenis->id)->whereIn('murid_id', $murid->modelKeys())
                 ->where('status', '!=', StatusTagihan::Dibatalkan)->pluck('murid_id')->flip();
@@ -125,26 +126,27 @@ class TagihanService
                 }
             }
 
+            $dilewati = count($muridIds) - $dibuat->count();
+            activity('tagihan')->causedBy($pembuat)->performedOn($jenis)->event('dibuat_sekali')
+                ->withProperties(['jenis_tagihan_id' => $jenis->id, 'dibuat' => $dibuat->count(), 'dilewati' => $dilewati])
+                ->log("Membuat tagihan {$jenis->nama}: {$dibuat->count()} dibuat, {$dilewati} dilewati");
+
             return $dibuat;
         });
 
         $this->beriTahuWali($dibuat);
-        $dilewati = count($muridIds) - $dibuat->count();
-        activity('tagihan')->causedBy($pembuat)->performedOn($jenis)->event('dibuat_sekali')
-            ->withProperties(['jenis_tagihan_id' => $jenis->id, 'dibuat' => $dibuat->count(), 'dilewati' => $dilewati])
-            ->log("Membuat tagihan {$jenis->nama}: {$dibuat->count()} dibuat, {$dilewati} dilewati");
 
-        return ['dibuat' => $dibuat->count(), 'dilewati' => $dilewati];
+        return ['dibuat' => $dibuat->count(), 'dilewati' => count($muridIds) - $dibuat->count()];
     }
 
     /**
-     * Murid dengan penempatan aktif di kelas itu, untuk `POST /tagihan` dengan `kelas_id`.
+     * Murid yang sedang belajar di kelas itu, untuk `POST /tagihan` dengan `kelas_id`.
      *
      * @return list<int>
      */
     public function muridDiKelas(int $kelasId): array
     {
-        return KelasMurid::query()->where('kelas_id', $kelasId)->where('status', StatusKelasMurid::Aktif)->pluck('murid_id')->all();
+        return KelasMurid::query()->berjalan()->where('kelas_id', $kelasId)->pluck('murid_id')->all();
     }
 
     /**
@@ -155,7 +157,7 @@ class TagihanService
      */
     public function batalkan(Tagihan $tagihan, string $alasan, User $pelaku): Tagihan
     {
-        $tagihan = DB::transaction(function () use ($tagihan, $alasan): Tagihan {
+        return DB::transaction(function () use ($tagihan, $alasan, $pelaku): Tagihan {
             $tagihan = Tagihan::query()->lockForUpdate()->findOrFail($tagihan->id);
             $this->pastikanBisaDiubah($tagihan, 'dibatalkan');
 
@@ -164,15 +166,12 @@ class TagihanService
             }
 
             $tagihan->update(['status' => StatusTagihan::Dibatalkan, 'catatan' => $alasan]);
+            activity('tagihan')->causedBy($pelaku)->performedOn($tagihan)->event('dibatalkan')
+                ->withProperties(['alasan' => $alasan])
+                ->log("Membatalkan tagihan {$tagihan->kode}");
 
             return $tagihan;
         });
-
-        activity('tagihan')->causedBy($pelaku)->performedOn($tagihan)->event('dibatalkan')
-            ->withProperties(['alasan' => $alasan])
-            ->log("Membatalkan tagihan {$tagihan->kode}");
-
-        return $tagihan;
     }
 
     /**
@@ -188,10 +187,10 @@ class TagihanService
      */
     public function perbarui(Tagihan $tagihan, array $data, User $pelaku): Tagihan
     {
-        [$tagihan, $sebelum] = DB::transaction(function () use ($tagihan, $data): array {
+        return DB::transaction(function () use ($tagihan, $data, $pelaku): Tagihan {
             $tagihan = Tagihan::query()->lockForUpdate()->findOrFail($tagihan->id);
             $this->pastikanBisaDiubah($tagihan);
-            $sebelum = $tagihan->only(['jatuh_tempo', 'potongan', 'total', 'status']);
+            $sebelum = $tagihan->only(['jatuh_tempo', 'potongan', 'total', 'status', 'catatan']);
 
             $potongan = $data['potongan'] ?? $tagihan->potongan;
             $terbayar = $tagihan->terbayar();
@@ -221,17 +220,15 @@ class TagihanService
                 'lunas_at' => $total === $terbayar ? now() : null,
             ])->save();
 
-            return [$tagihan, $sebelum];
+            activity('tagihan')->causedBy($pelaku)->performedOn($tagihan)->event('diubah')
+                ->withProperties([
+                    'sebelum' => [...$sebelum, 'jatuh_tempo' => $sebelum['jatuh_tempo']->toDateString(), 'status' => $sebelum['status']->value],
+                    'sesudah' => ['jatuh_tempo' => $tagihan->jatuh_tempo->toDateString(), 'potongan' => $tagihan->potongan, 'total' => $tagihan->total, 'status' => $tagihan->status->value, 'catatan' => $tagihan->catatan],
+                ])
+                ->log("Mengubah tagihan {$tagihan->kode}");
+
+            return $tagihan;
         });
-
-        activity('tagihan')->causedBy($pelaku)->performedOn($tagihan)->event('diubah')
-            ->withProperties([
-                'sebelum' => [...$sebelum, 'jatuh_tempo' => $sebelum['jatuh_tempo']->toDateString(), 'status' => $sebelum['status']->value],
-                'sesudah' => ['jatuh_tempo' => $tagihan->jatuh_tempo->toDateString(), 'potongan' => $tagihan->potongan, 'total' => $tagihan->total, 'status' => $tagihan->status->value],
-            ])
-            ->log("Mengubah tagihan {$tagihan->kode}");
-
-        return $tagihan;
     }
 
     /**
@@ -243,7 +240,9 @@ class TagihanService
      */
     public function aktifkan(Tagihan $tagihan, User $kepalaSekolah): Tagihan
     {
-        $tagihan = DB::transaction(function () use ($tagihan): Tagihan {
+        return DB::transaction(function () use ($tagihan, $kepalaSekolah): Tagihan {
+            // Bergiliran dengan `buatSekali()`, supaya tagihan pengganti yang sedang dibuat ikut terbaca.
+            Murid::withTrashed()->lockForUpdate()->find($tagihan->murid_id);
             $tagihan = Tagihan::query()->with('jenisTagihan')->lockForUpdate()->findOrFail($tagihan->id);
 
             if ($tagihan->status !== StatusTagihan::Dibatalkan) {
@@ -261,15 +260,12 @@ class TagihanService
             }
 
             $tagihan->update(['status' => $tagihan->jatuh_tempo->lt(today()) ? StatusTagihan::Terlambat : StatusTagihan::BelumBayar]);
+            activity('tagihan')->causedBy($kepalaSekolah)->performedOn($tagihan)->event('diaktifkan')
+                ->withProperties(['status' => $tagihan->status->value])
+                ->log("Mengaktifkan kembali tagihan {$tagihan->kode}");
 
             return $tagihan;
         });
-
-        activity('tagihan')->causedBy($kepalaSekolah)->performedOn($tagihan)->event('diaktifkan')
-            ->withProperties(['status' => $tagihan->status->value])
-            ->log("Mengaktifkan kembali tagihan {$tagihan->kode}");
-
-        return $tagihan;
     }
 
     /**
@@ -347,14 +343,22 @@ class TagihanService
     }
 
     /**
+     * Baris muridnya dikunci, supaya murid tidak terhapus di antara pembacaan ini dan penyimpanan tagihannya.
+     *
      * @return Collection<int, KelasMurid>
      */
     private function penempatanAktif(TahunAjaran $tahunAjaran): Collection
     {
+        $muridAktif = Murid::query()
+            ->whereHas('kelasMurid', fn (Builder $penempatan) => $penempatan
+                ->berjalan()
+                ->whereHas('kelas', fn (Builder $kelas) => $kelas->where('tahun_ajaran_id', $tahunAjaran->id)))
+            ->orderBy('id')->lockForUpdate()->pluck('id');
+
         return KelasMurid::query()->with('kelas')
-            ->where('status', StatusKelasMurid::Aktif)
+            ->berjalan()
             ->whereHas('kelas', fn (Builder $kelas) => $kelas->where('tahun_ajaran_id', $tahunAjaran->id))
-            ->whereHas('murid', fn (Builder $murid) => $murid->where('status', StatusMurid::Aktif))
+            ->whereIn('murid_id', $muridAktif)
             ->orderBy('murid_id')
             ->get();
     }

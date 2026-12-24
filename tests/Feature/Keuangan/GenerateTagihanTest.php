@@ -21,6 +21,7 @@ use App\Notifications\TagihanBaruNotification;
 use App\Notifications\TagihanTertundaNotification;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Notifications\ChannelManager;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Spatie\Activitylog\Models\Activity;
@@ -287,6 +288,7 @@ it('menjadwalkan command keuangan sesuai B6.2', function () {
         ->mapWithKeys(fn ($event) => [trim((string) preg_replace('/^.*artisan[\'"]?\s+/', '', (string) $event->command)) => $event->expression]);
 
     expect($jadwal->get('tagihan:generate'))->toBe('10 0 1 * *')
+        ->and($jadwal->get('tagihan:periksa-bulan-ini'))->toBe('30 6 * * *')
         ->and($jadwal->get('tagihan:tandai-terlambat'))->toBe('30 0 * * *')
         ->and($jadwal->get('tagihan:pengingat'))->toBe('0 7 * * *');
 });
@@ -302,4 +304,35 @@ it('tidak mengubah periode tagihan bulanan yang sudah ada saat nominal jenis tag
     ])->assertOk();
 
     expect(tagihanSpp($this->aisyah)?->total)->toBe(150000);
+});
+
+it('memberi tahu Kepala Sekolah sekali per bulan kalau tagihan bulan ini belum dibuat', function (Closure $siapkan, string $sebab, string $url) {
+    Notification::swap(new ChannelManager(app()));
+    $siapkan($this);
+    Carbon::setTestNow('2026-10-02 06:30:00');
+
+    $this->artisan('tagihan:periksa-bulan-ini', ['--dry-run' => true])->expectsOutputToContain('Tagihan Oktober 2026 belum dibuat.')->assertSuccessful();
+    expect($this->kepsek->notifications()->count())->toBe(0);
+
+    $this->artisan('tagihan:periksa-bulan-ini')->assertSuccessful();
+    Carbon::setTestNow('2026-10-03 06:30:00');
+    $this->artisan('tagihan:periksa-bulan-ini')->assertSuccessful();
+
+    $isi = $this->kepsek->notifications()->sole()->data;
+    expect($isi['judul'])->toBe('Tagihan Oktober 2026 belum dibuat')
+        ->and($isi['pesan'])->toContain($sebab)
+        ->and($isi['url'])->toBe($url)
+        ->and(Tagihan::query()->count())->toBe(0);
+})->with([
+    'jadwal terlewat' => [fn () => null, 'jadwal otomatis tanggal 1 terlewat', '/mudarris/tagihan'],
+    'tanpa jenis tagihan' => [fn ($test) => $test->spp->update(['is_aktif' => false]), 'belum ada jenis tagihan bulanan', '/mudarris/keuangan/jenis-tagihan'],
+    'tanpa tahun ajaran aktif' => [fn ($test) => $test->tahunAjaran->update(['is_aktif' => false]), 'belum ada tahun ajaran aktif', '/mudarris/tahun-ajaran'],
+]);
+
+it('tidak memberi tahu kalau tagihan bulan ini sudah dibuat, termasuk yang dibatalkan', function () {
+    $this->artisan('tagihan:generate')->assertSuccessful();
+    Tagihan::query()->update(['status' => StatusTagihan::Dibatalkan]);
+
+    $this->artisan('tagihan:periksa-bulan-ini')->expectsOutputToContain('Tagihan Oktober 2026 sudah ada.')->assertSuccessful();
+    Notification::assertNotSentTo($this->kepsek, TagihanTertundaNotification::class);
 });

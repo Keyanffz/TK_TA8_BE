@@ -54,6 +54,13 @@ class PembayaranService
                 throw new BusinessRuleException($alasanTolak);
             }
 
+            // Pembayaran di muka wajar beberapa bulan sebelum tahun ajaran mulai; lebih dari itu hampir pasti salah ketik tahun,
+            // dan pembayarannya tidak akan muncul di laporan periode mana pun.
+            $palingAwal = $tagihan->tahunAjaran()->firstOrFail()->tanggal_mulai->copy()->subYear();
+            if (Carbon::parse($tanggalBayar)->lt($palingAwal)) {
+                throw ValidationException::withMessages(['tanggal_bayar' => "Tanggal bayar tidak boleh sebelum {$palingAwal->translatedFormat('j F Y')}. Periksa lagi tahunnya."]);
+            }
+
             $sisa = $tagihan->sisa();
             if ($jumlah > $sisa) {
                 throw ValidationException::withMessages(['jumlah' => 'Jumlah melebihi sisa tagihan ('.Rupiah::format($sisa).').']);
@@ -75,10 +82,10 @@ class PembayaranService
                 $tagihan->update(['status' => StatusTagihan::Lunas, 'lunas_at' => now()]);
             }
 
+            $this->catatLog($pembayaran, $petugas, 'dicatat', "Mencatat pembayaran tunai {$pembayaran->kode}", ['sisa' => $sisa - $jumlah]);
+
             return [$pembayaran, $sisa - $jumlah];
         });
-
-        $this->catatLog($pembayaran, $petugas, 'dicatat', "Mencatat pembayaran tunai {$pembayaran->kode}", ['sisa' => $sisa]);
 
         $tagihan = Tagihan::query()->with(['jenisTagihan', 'murid.waliMurid.user'])->findOrFail($pembayaran->tagihan_id);
         Notification::send($tagihan->murid->waliMurid->pluck('user'), new PembayaranDiterimaNotification($tagihan, $jumlah, $sisa));
@@ -117,10 +124,10 @@ class PembayaranService
                 ]);
             }
 
+            $this->catatLog($pembayaran, $kepalaSekolah, 'dibatalkan', "Membatalkan pembayaran {$pembayaran->kode}", ['alasan' => $alasan]);
+
             return $pembayaran;
         });
-
-        $this->catatLog($pembayaran, $kepalaSekolah, 'dibatalkan', "Membatalkan pembayaran {$pembayaran->kode}", ['alasan' => $alasan]);
 
         $tagihan = Tagihan::query()->with(['jenisTagihan', 'murid.waliMurid.user'])->findOrFail($pembayaran->tagihan_id);
         Notification::send($tagihan->murid->waliMurid->pluck('user'), new PembayaranDibatalkanNotification($tagihan, $pembayaran->jumlah, $alasan));

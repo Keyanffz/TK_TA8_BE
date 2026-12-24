@@ -22,14 +22,13 @@ class KeringananService
      */
     public function buat(array $data, User $pembuat): Keringanan
     {
-        $keringanan = DB::transaction(function () use ($data, $pembuat): Keringanan {
+        return DB::transaction(function () use ($data, $pembuat): Keringanan {
             $this->pastikanTidakTumpangTindih($data);
+            $keringanan = Keringanan::query()->create([...$data, 'dibuat_oleh' => $pembuat->id]);
+            $this->catatLog($keringanan, $pembuat, 'dibuat', 'Menambah');
 
-            return Keringanan::query()->create([...$data, 'dibuat_oleh' => $pembuat->id]);
+            return $keringanan;
         });
-        $this->catatLog($keringanan, $pembuat, 'dibuat', 'Menambah');
-
-        return $keringanan;
     }
 
     /**
@@ -39,30 +38,46 @@ class KeringananService
      */
     public function perbarui(Keringanan $keringanan, array $data, User $pelaku): Keringanan
     {
-        DB::transaction(function () use ($keringanan, $data): void {
+        return DB::transaction(function () use ($keringanan, $data, $pelaku): Keringanan {
+            $keringanan = Keringanan::query()->lockForUpdate()->findOrFail($keringanan->id);
             $this->pastikanTidakTumpangTindih($data, $keringanan->id);
+            $sebelum = $this->isiLog($keringanan);
             $keringanan->update($data);
-        });
-        $this->catatLog($keringanan, $pelaku, 'diubah', 'Mengubah');
+            $this->catatLog($keringanan, $pelaku, 'diubah', 'Mengubah', ['sebelum' => $sebelum]);
 
-        return $keringanan;
+            return $keringanan;
+        });
     }
 
     public function hapus(Keringanan $keringanan, User $pelaku): void
     {
-        $keringanan->delete();
-        $this->catatLog($keringanan, $pelaku, 'dihapus', 'Menghapus');
+        DB::transaction(function () use ($keringanan, $pelaku): void {
+            $keringanan->delete();
+            $this->catatLog($keringanan, $pelaku, 'dihapus', 'Menghapus');
+        });
     }
 
-    private function catatLog(Keringanan $keringanan, User $pelaku, string $event, string $kataKerja): void
+    /**
+     * @return array<string, mixed>
+     */
+    private function isiLog(Keringanan $keringanan): array
+    {
+        return [
+            'murid_id' => $keringanan->murid_id, 'jenis_tagihan_id' => $keringanan->jenis_tagihan_id,
+            'tipe' => $keringanan->tipe->value, 'nilai' => $keringanan->nilai, 'alasan' => $keringanan->alasan,
+            'berlaku_mulai' => $keringanan->berlaku_mulai->toDateString(), 'berlaku_sampai' => $keringanan->berlaku_sampai?->toDateString(),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $properti
+     */
+    private function catatLog(Keringanan $keringanan, User $pelaku, string $event, string $kataKerja, array $properti = []): void
     {
         $keringanan->loadMissing(['murid', 'jenisTagihan']);
 
         activity('keringanan')->causedBy($pelaku)->performedOn($keringanan)->event($event)
-            ->withProperties([
-                'murid_id' => $keringanan->murid_id, 'jenis_tagihan_id' => $keringanan->jenis_tagihan_id,
-                'tipe' => $keringanan->tipe->value, 'nilai' => $keringanan->nilai,
-            ])
+            ->withProperties([...$this->isiLog($keringanan), ...$properti])
             ->log("{$kataKerja} keringanan {$keringanan->jenisTagihan->nama} untuk {$keringanan->murid->nama_lengkap}");
     }
 
