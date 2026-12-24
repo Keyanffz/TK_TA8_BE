@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cek:
+    name: ${{ matrix.nama }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nama: Kualitas kode
+            perintah: vendor/bin/pint --test && composer phpstan -- --no-progress && composer check:slop && composer audit --locked
+          - nama: Test SQLite
+            perintah: php artisan test --parallel --compact
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &php
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: "8.5"
+          extensions: pdo_mysql, pdo_sqlite, gd, zip, bcmath, intl
+          coverage: none
+      - &pasang
+        run: |
+          composer install --no-interaction --no-progress --prefer-dist
+          cp .env.example .env
+          php artisan key:generate
+      - run: ${{ matrix.perintah }}
+
+  mariadb:
+    name: Test MariaDB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      db:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: ci
+          MARIADB_DATABASE: ci
+        ports: ["3306:3306"]
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-retries 20
+    env:
+      DB_CONNECTION: mariadb
+      DB_HOST: 127.0.0.1
+      DB_DATABASE: ci
+      DB_USERNAME: root
+      DB_PASSWORD: ci
+    steps:
+      - *checkout
+      - *php
+      - *pasang
+      - run: php artisan test --parallel --compact
