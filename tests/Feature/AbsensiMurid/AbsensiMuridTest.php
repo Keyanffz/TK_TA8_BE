@@ -215,3 +215,33 @@ it('mengekspor rekap bulanan sebagai Excel dan PDF', function () {
 
     $this->actingAs($this->buDewi->user)->get("/api/v1/kelas/{$this->kelas->id}/absensi-murid/rekap/export")->assertNotFound();
 });
+
+it('tidak menimpa absensi yang dicatat kelas lama di tanggal sebelum murid pindah kelas', function () {
+    $lama = Kelas::query()->where('nama', 'TK B1')->sole();
+    $pindahan = Murid::factory()->create(['nama_lengkap' => 'Dimas Aditya']);
+    $this->kelas->murid()->attach($pindahan);
+    AbsensiMurid::factory()->create(['murid_id' => $pindahan->id, 'kelas_id' => $lama->id, 'tanggal' => '2026-10-02', 'status' => 'alpa']);
+    $url = "/api/v1/kelas/{$this->kelas->id}/absensi-murid";
+
+    $murid = $this->actingAs($this->buAini->user)->getJson("{$url}?tanggal=2026-10-02")->assertOk()->json('data.murid.*.murid.nama_lengkap');
+    expect($murid)->toBe(['Aisyah Putri', 'Bima Saputra']);
+
+    $this->putJson($url, isiKelas(['tanggal' => '2026-10-02']))->assertOk();
+    $isi = isiKelas(['tanggal' => '2026-10-02']);
+    $isi['absensi'][] = ['murid_id' => $pindahan->id, 'status' => 'hadir'];
+    $this->putJson($url, $isi)->assertOk();
+
+    $baris = AbsensiMurid::query()->where('murid_id', $pindahan->id)->sole();
+    expect($baris->kelas_id)->toBe($lama->id)->and($baris->status)->toBe(StatusAbsensiMurid::Alpa);
+});
+
+it('menerima 50 murid di kelas berkapasitas 50', function () {
+    $this->kelas->update(['kapasitas' => 50]);
+    $murid = [$this->aisyah->id, $this->bima->id, ...Murid::factory()->count(48)->create()->modelKeys()];
+    $this->kelas->murid()->syncWithoutDetaching(array_slice($murid, 2));
+
+    $this->actingAs($this->buAini->user)->putJson("/api/v1/kelas/{$this->kelas->id}/absensi-murid", isiKelas([
+        'absensi' => array_map(fn (int $id): array => ['murid_id' => $id, 'status' => 'hadir'], $murid),
+    ]))->assertOk();
+    expect(AbsensiMurid::query()->count())->toBe(50);
+});

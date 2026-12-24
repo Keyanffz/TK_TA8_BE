@@ -19,7 +19,7 @@ class AbsenSusulanRequest extends FormRequest
     {
         return [
             /** Swafoto, jpeg, png, atau webp, maksimal 2 MB. */
-            'foto' => ['required', 'image', 'mimes:'.implode(',', MediaService::EKSTENSI_GAMBAR), 'max:'.AbsenRequest::UKURAN_MAKSIMAL_FOTO_KB],
+            'foto' => ['required', ...MediaService::aturanGambar(AbsenRequest::UKURAN_MAKSIMAL_FOTO_KB)],
         ];
     }
 
@@ -36,7 +36,7 @@ class AbsenSusulanRequest extends FormRequest
 
     public function foto(): UploadedFile
     {
-        $file = $this->file('foto');
+        $file = $this->validated('foto');
 
         return $file instanceof UploadedFile ? $file : throw new LogicException('Foto sudah divalidasi wajib ada.');
     }
