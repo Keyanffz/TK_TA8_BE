@@ -4,6 +4,7 @@ namespace App\Http\Requests\Wali;
 
 use App\Enums\Hubungan;
 use App\Http\Requests\Auth\LoginWaliRequest;
+use App\Services\WaliMuridService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -23,10 +24,18 @@ class TambahAnakRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'nis' => ['required', 'string', 'max:20'],
+            'nis' => ['bail', 'required', 'string', 'max:20', 'regex:'.LoginWaliRequest::POLA_NIS],
             'tanggal_lahir' => ['required', 'date_format:Y-m-d'],
             'hubungan' => ['required', Rule::enum(Hubungan::class)],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['nis.regex' => WaliMuridService::PESAN_NIS_TIDAK_COCOK];
     }
 
     /**

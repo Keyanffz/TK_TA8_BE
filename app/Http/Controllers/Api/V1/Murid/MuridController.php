@@ -48,7 +48,7 @@ class MuridController extends Controller
     {
         $urutNama = AllowedSort::field('nama', 'nama_lengkap');
 
-        $murid = QueryBuilder::for(Murid::query()->dataMuridUntuk($user)->with('kelasAktif')->cari($request->kataCari()), $request)
+        $murid = QueryBuilder::for(Murid::query()->dataMuridUntuk($user)->with('kelasAktif')->cari($request->kataCari(), denganNisn: true), $request)
             ->allowedFilters(
                 AllowedFilter::callback('kelas_id', fn (Builder $query, mixed $kelasId) => $query
                     ->whereHas('kelas', fn (Builder $kelas) => $kelas->whereKey($kelasId))),
@@ -85,12 +85,12 @@ class MuridController extends Controller
      * Menambah murid (status aktif) tanpa NIS. Kirim sebagai `multipart/form-data` jika menyertakan foto.
      *
      * NIS diisi Kepala Sekolah lewat `PATCH /murid/{id}/nis` atau pengisian massal; saat itu murid dibuatkan akun wali
-     * (username NIS, password awal tanggal lahir anak DDMMYYYY yang wajib diganti, hubungan `wali` sebagai kontak
-     * utama). Sampai NIS diisi, `nis` null dan `wali` kosong.
+     * (username NIS, password awal tanggal lahir anak DDMMYYYY yang wajib diganti; nama, hubungan, dan nomor HP dari
+     * kontak utama formulir). Sampai NIS diisi, `nis` null dan `wali` kosong.
      */
-    public function store(SimpanMuridRequest $request): JsonResponse
+    public function store(SimpanMuridRequest $request, #[CurrentUser] User $user): JsonResponse
     {
-        $murid = $this->muridService->buat($request->dataMurid(), $request->foto());
+        $murid = $this->muridService->buat($request->dataMurid(), $request->foto(), $user);
 
         return ApiResponse::success(
             new MuridDetailResource($murid->muatDetail()),
@@ -114,8 +114,8 @@ class MuridController extends Controller
     }
 
     /**
-     * Menghapus murid yang salah input. Murid yang sudah punya tagihan, rapor, atau data PPDB ditolak. Akun wali
-     * otomatis murid ini yang belum pernah dipakai ikut dinonaktifkan.
+     * Menghapus murid yang salah input. Murid yang sudah punya tagihan, rapor, absensi, atau data PPDB ditolak.
+     * Akun wali otomatis murid ini yang belum pernah dipakai ikut dinonaktifkan.
      */
     public function destroy(int $id, #[CurrentUser] User $user): JsonResponse
     {
@@ -141,7 +141,7 @@ class MuridController extends Controller
 
     /**
      * Menautkan akun wali yang sudah ada ke murid ini. Dipakai untuk wali kedua (misalnya ayah dan ibu) karena wali
-     * tidak bisa menautkan sendiri anak yang sudah punya akun wali aktif. Wali ini menjadi kontak utama kalau murid
+     * tidak bisa menautkan sendiri anak yang akun walinya sudah dipakai atau tautannya pernah diatur sekolah. Wali ini menjadi kontak utama kalau murid
      * belum punya wali lain. Sudah tertaut → 422 `BUSINESS_RULE`.
      */
     public function tautkanWali(TautkanWaliRequest $request, int $id, #[CurrentUser] User $kepalaSekolah): JsonResponse
@@ -166,7 +166,8 @@ class MuridController extends Controller
     }
 
     /**
-     * Melepas tautan wali murid dari murid ini.
+     * Melepas tautan wali murid dari murid ini. Wali itu tidak bisa menautkan dirinya lagi lewat tambah anak; tautan baru
+     * dibuat lewat `POST /murid/{id}/wali`.
      */
     public function lepasWali(int $id, int $wali_murid_id, #[CurrentUser] User $kepalaSekolah): JsonResponse
     {

@@ -97,3 +97,45 @@ it('membalas 404 untuk anak yang tidak tertaut ke akun wali itu', function () {
     $this->actingAs($this->ibuRina->user)->patchJson("/api/v1/wali/anak/{$lain->id}", ['asal_sekolah' => 'TK Melati'])->assertNotFound();
     $this->actingAs(buatKepalaSekolah())->patchJson("/api/v1/wali/anak/{$this->galih->id}", ['asal_sekolah' => 'TK Melati'])->assertForbidden();
 });
+
+it('membalas 404 untuk anak orang lain tanpa memberi tahu apakah NIK yang dikirim terdaftar', function () {
+    Murid::factory()->create(['nik' => '3374015402210001']);
+    $anakLain = Murid::factory()->create();
+
+    foreach (['3374015402210001', '3374015402210002'] as $nik) {
+        $this->actingAs($this->ibuRina->user)->patchJson("/api/v1/wali/anak/{$anakLain->id}", ['nik' => $nik])->assertNotFound();
+    }
+});
+
+it('membalas sama untuk NIK terdaftar dan tidak terdaftar kalau NIK anak sudah terisi', function () {
+    $this->galih->update(['nik' => '3374011205220003']);
+    Murid::factory()->create(['nik' => '3374015402210001']);
+    $kirim = fn (string $nik): array => $this->actingAs($this->ibuRina->user)->patchJson("/api/v1/wali/anak/{$this->galih->id}", ['nik' => $nik])
+        ->assertStatus(422)->json();
+
+    expect($kirim('3374015402210001'))->toBe($kirim('3374015402210002'));
+});
+
+it('membatasi 10 NIK yang ditolak per hari per akun tanpa menghitung galat isian lain', function () {
+    Murid::factory()->create(['nik' => '3374015402210001']);
+    $kirim = fn (array $isi) => $this->actingAs($this->ibuRina->user)->patchJson("/api/v1/wali/anak/{$this->galih->id}", $isi);
+    $kirim(['anak_ke' => 99])->assertStatus(422);
+
+    foreach (range(1, 10) as $_) {
+        $kirim(['nik' => '3374015402210001'])->assertStatus(422)
+            ->assertJsonPath('errors.nik.0', 'NIK ini tidak bisa disimpan. Periksa kembali nomornya di Kartu Keluarga atau hubungi sekolah.');
+    }
+
+    $kirim(['nik' => '3374011205220003'])->assertTooManyRequests();
+    $this->travel(1)->day();
+    $kirim(['nik' => '3374011205220003'])->assertOk();
+});
+
+it('tidak memberi tahu NIK terdaftar selama isian lain masih ditolak', function (array $isianSalah) {
+    Murid::factory()->create(['nik' => '3374015402210001']);
+    $this->galih->update(['anak_ke' => 2]);
+    $kirim = fn (string $nik): array => $this->actingAs($this->ibuRina->user)
+        ->patchJson("/api/v1/wali/anak/{$this->galih->id}", ['nik' => $nik, ...$isianSalah])->assertStatus(422)->json();
+
+    expect($kirim('3374015402210001'))->toBe($kirim('3374015402210002'));
+})->with(['gagal validasi' => [['anak_ke' => 99]], 'bentrok dengan isian yang sudah ada' => [['anak_ke' => 3]]]);

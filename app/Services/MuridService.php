@@ -31,31 +31,35 @@ class MuridService
     /**
      * Murid baru belum punya NIS dan akun wali; keduanya dibuat saat Kepala Sekolah mengisi NIS
      * (`NisMuridService::isi()`). Dipakai juga oleh import murid dan penerimaan PPDB. Status bawaan aktif; import
-     * murid mengirim status lain untuk data alumni. `ayah`, `ibu`, dan `wali` disimpan ke tabel orang tua.
+     * murid mengirim status lain untuk data alumni. `ayah`, `ibu`, dan `wali` disimpan ke tabel orang tua. Import dan
+     * PPDB punya log sendiri, jadi `$pembuat` hanya diisi untuk murid yang ditambahkan satu per satu.
      *
      * @param  array<string, mixed>  $data
      */
-    public function buat(array $data, ?UploadedFile $foto): Murid
+    public function buat(array $data, ?UploadedFile $foto, ?User $pembuat = null): Murid
     {
-        $fotoPath = $foto === null ? null : $this->media->simpanGambar($foto, MediaService::DISK_PRIVAT, self::FOLDER_FOTO);
-
-        return DB::transaction(function () use ($data, $fotoPath): Murid {
+        return $this->media->denganGambar($foto, MediaService::DISK_PRIVAT, self::FOLDER_FOTO, fn (?string $fotoBaru): Murid => DB::transaction(function () use ($data, $fotoBaru, $pembuat): Murid {
             $murid = Murid::query()->create([
                 'status' => StatusMurid::Aktif,
                 ...Arr::except($data, FormulirMurid::PERAN),
                 'nis' => null,
-                'foto_path' => $fotoPath,
+                'foto_path' => $fotoBaru,
             ]);
             $this->orangTua->simpan($murid, Arr::only($data, FormulirMurid::PERAN));
             $murid->perbaruiKelengkapan();
 
+            if ($pembuat !== null) {
+                $this->catatLog($murid, $pembuat, 'dibuat', 'Menambah');
+            }
+
             return $murid;
-        });
+        }));
     }
 
     /**
      * Status murid diubah lewat `StatusMuridService`, bukan di sini. Tanggal lahir yang berubah ikut mengganti
-     * password awal akun wali otomatis yang belum pernah dipakai.
+     * password awal akun wali otomatis yang belum pernah dipakai. Log hanya menyimpan nama field yang berubah, karena
+     * isinya data pribadi anak.
      *
      * @param  array<string, mixed>  $data
      */
@@ -63,22 +67,22 @@ class MuridService
     {
         $fotoLama = $murid->foto_path;
 
-        DB::transaction(function () use ($murid, $data, $foto, $pengubah): void {
-            $murid->fill(Arr::except($data, FormulirMurid::PERAN));
-
-            if ($foto !== null) {
-                $murid->foto_path = $this->media->simpanGambar($foto, MediaService::DISK_PRIVAT, self::FOLDER_FOTO);
-            }
-
+        $this->media->denganGambar($foto, MediaService::DISK_PRIVAT, self::FOLDER_FOTO, fn (?string $fotoBaru) => DB::transaction(function () use ($murid, $data, $fotoLama, $fotoBaru, $pengubah): void {
+            $murid->fill([...Arr::except($data, FormulirMurid::PERAN), 'foto_path' => $fotoBaru ?? $fotoLama]);
             $tanggalLahirBerubah = $murid->isDirty('tanggal_lahir');
+            $diubah = array_map(fn (string $kolom): string => $kolom === 'foto_path' ? 'foto' : $kolom, array_keys($murid->getDirty()));
             $murid->save();
-            $this->orangTua->simpan($murid, Arr::only($data, FormulirMurid::PERAN));
+            $diubah = [...$diubah, ...$this->orangTua->simpan($murid, Arr::only($data, FormulirMurid::PERAN))];
             $murid->perbaruiKelengkapan();
+
+            if ($diubah !== []) {
+                $this->catatLog($murid, $pengubah, 'diubah', 'Mengubah', ['field' => $diubah]);
+            }
 
             if ($tanggalLahirBerubah) {
                 $this->waliMuridService->sesuaikanPasswordAwal($murid, $pengubah);
             }
-        });
+        }));
 
         if ($foto !== null) {
             $this->media->hapus($fotoLama, MediaService::DISK_PRIVAT);
@@ -88,18 +92,23 @@ class MuridService
     }
 
     /**
-     * Hapus hanya untuk data yang salah input. Murid yang sudah punya tagihan, rapor, atau berasal dari
-     * PPDB disimpan sebagai riwayat; statusnya diubah menjadi pindah/keluar.
+     * Hapus hanya untuk data yang salah input. Murid yang sudah punya tagihan, rapor, absensi, atau berasal dari PPDB
+     * disimpan sebagai riwayat; statusnya diubah menjadi pindah/keluar. Riwayat diperiksa setelah baris murid dikunci,
+     * supaya tagihan yang sedang dibuat tidak tertinggal di murid yang terhapus.
      *
      * @throws BusinessRuleException
      */
     public function hapus(Murid $murid, User $penghapus): void
     {
-        if ($murid->tagihan()->exists() || $murid->rapor()->exists() || $murid->pendaftaran()->exists()) {
-            throw new BusinessRuleException("{$murid->nama_lengkap} sudah punya tagihan, rapor, atau data PPDB sehingga tidak bisa dihapus. Ubah statusnya menjadi pindah atau keluar.");
-        }
+        DB::transaction(function () use ($murid, $penghapus): void {
+            $murid = Murid::query()->lockForUpdate()->findOrFail($murid->id);
 
-        $this->hapusData($murid, $penghapus);
+            if ($murid->tagihan()->exists() || $murid->rapor()->exists() || $murid->absensiMurid()->exists() || $murid->pendaftaran()->exists()) {
+                throw new BusinessRuleException("{$murid->nama_lengkap} sudah punya tagihan, rapor, absensi, atau data PPDB sehingga tidak bisa dihapus. Ubah statusnya menjadi pindah atau keluar.");
+            }
+
+            $this->hapusData($murid, $penghapus);
+        });
     }
 
     /**
@@ -115,7 +124,17 @@ class MuridService
             // nomor yang salah input tidak bisa dipakai murid lain atau mendaftar PPDB lagi.
             $murid->update(['nis' => null, 'nisn' => null, 'nik' => null]);
             $murid->delete();
+            $this->catatLog($murid, $penghapus, 'dihapus', 'Menghapus');
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $properti
+     */
+    private function catatLog(Murid $murid, User $pelaku, string $event, string $kataKerja, array $properti = []): void
+    {
+        activity('murid')->causedBy($pelaku)->performedOn($murid)->event($event)->withProperties($properti)
+            ->log("{$kataKerja} data murid {$murid->nama_lengkap}");
     }
 
     /**
@@ -154,6 +173,12 @@ class MuridService
                 throw ValidationException::withMessages($kontak);
             }
 
+            // Diperiksa paling akhir. Selama isian lain masih ditolak, ada tidaknya pesan ini bisa dipakai menebak NIK
+            // terdaftar tanpa mengurangi jatah limiter `lengkapi-anak`.
+            if (isset($anak['nik']) && Murid::withTrashed()->where('nik', $anak['nik'])->whereKeyNot($murid->id)->exists()) {
+                throw ValidationException::withMessages(['nik' => 'NIK ini tidak bisa disimpan. Periksa kembali nomornya di Kartu Keluarga atau hubungi sekolah.']);
+            }
+
             $murid->fill($anak)->save();
             $this->orangTua->simpan($murid, $orangTuaBaru);
             $murid->perbaruiKelengkapan();
@@ -168,20 +193,23 @@ class MuridService
 
     /**
      * Menautkan akun wali yang sudah ada ke murid ini (misalnya ayah dan ibu dengan akun masing-masing). Wali ini
-     * menjadi kontak utama kalau murid belum punya wali lain.
+     * menjadi kontak utama kalau murid belum punya wali lain. Setelah Kepala Sekolah mengatur tautan, wali lain tidak bisa
+     * menautkan diri lagi ke murid ini.
      *
      * @throws BusinessRuleException
      */
     public function tautkanWali(Murid $murid, WaliMurid $wali, Hubungan $hubungan, User $kepalaSekolah): void
     {
         DB::transaction(function () use ($murid, $wali, $hubungan): void {
-            Murid::query()->lockForUpdate()->findOrFail($murid->id);
+            Murid::query()->lockForUpdate()->findOrFail($murid->id)->kunciTautanWali();
 
             if ($murid->waliMurid()->whereKey($wali->id)->exists()) {
                 throw new BusinessRuleException("{$wali->user->name} sudah tertaut ke {$murid->nama_panggilan}.");
             }
 
             $murid->waliMurid()->attach($wali, ['hubungan' => $hubungan, 'is_kontak_utama' => ! $murid->waliMurid()->exists()]);
+            // `lepasWali()` mengosongkan pemilik pendaftaran, jadi tautan yang dilepas karena keliru kembali utuh di sini.
+            $murid->pendaftaran()->whereNull('wali_murid_id')->update(['wali_murid_id' => $wali->id]);
         });
 
         activity('wali')->causedBy($kepalaSekolah)->performedOn($murid)->event('tertaut')
@@ -190,7 +218,8 @@ class MuridService
     }
 
     /**
-     * Kalau wali yang dilepas adalah kontak utama, wali yang paling awal tertaut menggantikannya.
+     * Kalau wali yang dilepas adalah kontak utama, wali yang paling awal tertaut menggantikannya. Wali yang dilepas tidak
+     * bisa menautkan dirinya lagi lewat tambah anak; hanya Kepala Sekolah lewat `tautkanWali()`.
      */
     public function lepasWali(Murid $murid, int $waliMuridId, User $kepalaSekolah): void
     {
@@ -199,7 +228,10 @@ class MuridService
         $tautan = $wali->getRelation('pivot');
 
         DB::transaction(function () use ($murid, $wali, $tautan): void {
+            Murid::query()->lockForUpdate()->findOrFail($murid->id)->kunciTautanWali();
             $murid->waliMurid()->detach($wali->id);
+            // Pendaftaran PPDB memuat data anak dan NIS-nya, jadi aksesnya ikut dilepas.
+            $murid->pendaftaran()->where('wali_murid_id', $wali->id)->update(['wali_murid_id' => null]);
 
             $pengganti = $tautan->is_kontak_utama
                 ? $murid->waliMurid()->orderByPivot('created_at')->first()

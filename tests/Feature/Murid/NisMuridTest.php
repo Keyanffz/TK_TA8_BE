@@ -290,6 +290,8 @@ it('menolak file NIS yang bukan xlsx, tanpa kolom wajib, atau tanpa data', funct
     'CSV' => [fn () => UploadedFile::fake()->createWithContent('nis.csv', "id,nama_lengkap,nis\n1,Raka,TA001\n"), 'File harus berformat .xlsx.'],
     'kolom nis hilang' => [fn () => fileNis([[1, 'Raka']], ['id', 'nama_lengkap']), 'Kolom nis tidak ada di file. Pakai file dari tombol Unduh Daftar Murid.'],
     'hanya judul kolom' => [fn () => fileNis([]), 'File tidak berisi data murid. Isi NIS mulai baris kedua, di bawah judul kolom.'],
+    '501 baris' => [fn () => fileNis(array_map(fn (int $id): array => [$id, "Murid {$id}", null, "TA{$id}"], range(1, 501))), 'File berisi 501 baris, sedangkan satu kali simpan maksimal 500 baris. Bagi menjadi beberapa file.'],
+    'sel jauh di bawah data' => [fn () => fileNis([[1, 'Raka', null, 'TA001'], ...array_fill(0, 1000, []), [2, 'Salma', null, 'TA002']]), 'File berisi sel di bawah baris 1000. Hapus baris kosong berformat di bawah data, atau bagi menjadi beberapa file.'],
 ]);
 
 it('menyaring daftar murid yang menunggu NIS dan menghitungnya di beranda Kepala Sekolah', function () {
@@ -304,4 +306,22 @@ it('menyaring daftar murid yang menunggu NIS dan menghitungnya di beranda Kepala
         ->assertJsonPath('data.0.nis', null);
     $this->getJson('/api/v1/murid?filter[menunggu_nis]=false')->assertJsonPath('meta.total', 1);
     $this->getJson('/api/v1/dashboard')->assertJsonPath('data.tertunda.murid_menunggu_nis', 1);
+});
+
+it('menerima file NIS berisi 500 baris', function () {
+    $this->actingAs($this->kepsek)->post('/api/v1/murid/nis/import/pratinjau', ['file' => fileNis(array_map(fn (int $id): array => [$id, "Murid {$id}", null, "TA{$id}"], range(1, 500)))])
+        ->assertOk()
+        ->assertJsonPath('data.ringkasan.total', 500);
+});
+
+it('tidak memberi NIS baru ke akun wali yang sudah dilepas dari murid itu', function () {
+    $murid = Murid::factory()->create(['nis' => 'TA20260051']);
+    $wali = app(WaliMuridService::class)->buatAkunOtomatis($murid, Hubungan::Ibu, null, null, $this->kepsek);
+    $wali->user->update(['wajib_ganti_password' => false]);
+    $this->actingAs($this->kepsek)->deleteJson("/api/v1/murid/{$murid->id}/wali/{$wali->id}")->assertOk();
+
+    $this->actingAs($this->kepsek)->patchJson("/api/v1/murid/{$murid->id}/nis", ['nis' => 'TA20260099'])->assertOk();
+
+    expect($wali->user->fresh()?->username)->toBe('TA20260051')
+        ->and($wali->user->notifications()->count())->toBe(0);
 });

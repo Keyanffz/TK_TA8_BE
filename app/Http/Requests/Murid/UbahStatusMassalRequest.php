@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Murid;
 
+use App\Http\Requests\Concerns\MembatasiDaftarIsian;
 use Illuminate\Validation\Rule;
 
 /**
@@ -10,7 +11,10 @@ use Illuminate\Validation\Rule;
  */
 class UbahStatusMassalRequest extends UbahStatusMuridRequest
 {
-    private const MAKSIMAL_MURID = 500;
+    use MembatasiDaftarIsian;
+
+    /** Juga dipakai permintaan lain yang menerima daftar murid lintas kelas. */
+    public const MAKSIMAL_MURID = 500;
 
     /**
      * @return array<string, mixed>
@@ -20,7 +24,7 @@ class UbahStatusMassalRequest extends UbahStatusMuridRequest
         return [
             ...parent::rules(),
             'murid_ids' => ['required_without:kelas_id', 'prohibits:kelas_id', 'array', 'min:1', 'max:'.self::MAKSIMAL_MURID],
-            'murid_ids.*' => ['integer', 'distinct', Rule::exists('murid', 'id')->withoutTrashed()],
+            'murid_ids.*' => ['bail', 'integer', 'distinct', Rule::exists('murid', 'id')->withoutTrashed()],
             'kelas_id' => ['required_without:murid_ids', 'integer', Rule::exists('kelas', 'id')],
         ];
     }
