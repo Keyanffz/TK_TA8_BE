@@ -3,14 +3,16 @@
 namespace App\Notifications;
 
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * Tautan mengarah ke halaman FE `/mudarris/reset-password`, bukan route backend.
+ * Tautan mengarah ke halaman FE `/mudarris/reset-password`, bukan route backend. Isi antrean dienkripsi karena tokennya
+ * bisa dipakai mengganti password, sedangkan tabel `jobs` dan `failed_jobs` ikut di cadangan database.
  */
-class ResetPasswordNotification extends Notification implements ShouldQueue
+class ResetPasswordNotification extends Notification implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
 

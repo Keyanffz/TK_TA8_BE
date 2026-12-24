@@ -17,7 +17,7 @@ class LoginStaffRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'email'],
+            'email' => self::aturanEmail(),
             'password' => ['required', 'string'],
             'perangkat' => ['sometimes', Rule::enum(Perangkat::class)],
         ];

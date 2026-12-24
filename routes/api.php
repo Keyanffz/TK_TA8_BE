@@ -40,10 +40,10 @@ use App\Http\Controllers\Api\V1\Wali\ProfilWaliController;
 use App\Http\Controllers\Api\V1\WaliMurid\WaliMuridController;
 use Illuminate\Support\Facades\Route;
 
-Route::pattern('id', '[0-9]+');
-Route::pattern('murid_id', '[0-9]+');
-Route::pattern('wali_murid_id', '[0-9]+');
-Route::pattern('detail_id', '[0-9]+');
+// Paling banyak 18 digit: angka yang lebih panjang tidak muat di integer 64 bit.
+foreach (['id', 'murid_id', 'wali_murid_id', 'detail_id', 'libur_id'] as $parameter) {
+    Route::pattern($parameter, '[0-9]{1,18}');
+}
 
 // Health check dan file private tidak memakai limiter api: health dipanggil pemantau, dan satu halaman
 // kegiatan bisa memuat puluhan foto lewat signed URL dari satu IP sekolah.
@@ -54,26 +54,26 @@ Route::prefix('auth')->middleware('throttle:api')->group(function () {
     Route::post('/staff/login', [AuthController::class, 'loginStaff'])->middleware('throttle:login-staff');
     Route::post('/staff/google', [AuthController::class, 'loginGoogle'])->middleware('throttle:login-google');
     Route::post('/wali/login', [AuthController::class, 'loginWali'])->middleware('throttle:login-wali');
-    Route::post('/forgot-password', [ResetPasswordController::class, 'kirimTautan']);
-    Route::post('/reset-password', [ResetPasswordController::class, 'reset']);
+    Route::post('/forgot-password', [ResetPasswordController::class, 'kirimTautan'])->middleware('throttle:reset-password');
+    Route::post('/reset-password', [ResetPasswordController::class, 'reset'])->middleware('throttle:reset-password');
 });
 
 // Tiga route ini tetap terbuka untuk wali yang masih wajib mengganti password awalnya.
 Route::middleware(['auth:sanctum', 'akun.aktif', 'throttle:api'])->prefix('auth')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
-    Route::put('/password', [ProfilController::class, 'gantiPassword'])->middleware('role:super_admin,wali_murid');
+    Route::put('/password', [ProfilController::class, 'gantiPassword'])->middleware(['role:super_admin,wali_murid', 'throttle:ganti-password']);
 });
 
 Route::middleware(['auth:sanctum', 'akun.aktif', 'password.diganti', 'throttle:api'])->group(function () {
-    Route::put('/auth/profil', [ProfilController::class, 'perbarui']);
+    Route::put('/auth/profil', [ProfilController::class, 'perbarui'])->middleware('throttle:unggah-foto');
 
     // Tidak bisa didelegasikan ke guru (A2.13), atau tidak termasuk modul izin mana pun.
     Route::middleware('role:super_admin')->group(function () {
         Route::get('/guru', [GuruController::class, 'index']);
         Route::post('/guru', [GuruController::class, 'store']);
         Route::get('/guru/{id}', [GuruController::class, 'show']);
-        Route::put('/guru/{id}', [GuruController::class, 'update']);
+        Route::put('/guru/{id}', [GuruController::class, 'update'])->middleware('throttle:ganti-password');
         Route::patch('/guru/{id}/status', [GuruController::class, 'ubahStatus']);
         Route::post('/guru/{id}/reset-google', [GuruController::class, 'resetGoogle']);
 
@@ -148,7 +148,7 @@ Route::middleware(['auth:sanctum', 'akun.aktif', 'password.diganti', 'throttle:a
         Route::get('/keringanan', [KeringananController::class, 'index']);
 
         Route::get('/laporan/keuangan', [LaporanController::class, 'keuangan']);
-        Route::get('/laporan/keuangan/export', [LaporanController::class, 'export']);
+        Route::get('/laporan/keuangan/export', [LaporanController::class, 'export'])->middleware('throttle:pdf');
         Route::get('/laporan/tunggakan', [LaporanController::class, 'tunggakan']);
     });
 
@@ -167,19 +167,19 @@ Route::middleware(['auth:sanctum', 'akun.aktif', 'password.diganti', 'throttle:a
     });
 
     Route::middleware('izin:konten_website,kelola')->group(function () {
-        Route::post('/pengaturan/upload', [PengaturanController::class, 'upload']);
+        Route::post('/pengaturan/upload', [PengaturanController::class, 'upload'])->middleware('throttle:unggah-foto');
 
-        Route::post('/galeri-album', [GaleriController::class, 'store']);
-        Route::put('/galeri-album/{id}', [GaleriController::class, 'update']);
+        Route::post('/galeri-album', [GaleriController::class, 'store'])->middleware('throttle:unggah-foto');
+        Route::put('/galeri-album/{id}', [GaleriController::class, 'update'])->middleware('throttle:unggah-foto');
         Route::delete('/galeri-album/{id}', [GaleriController::class, 'destroy']);
-        Route::post('/galeri-album/{id}/foto', [GaleriController::class, 'tambahFoto']);
+        Route::post('/galeri-album/{id}/foto', [GaleriController::class, 'tambahFoto'])->middleware('throttle:unggah-foto');
         Route::put('/galeri-foto/{id}', [GaleriController::class, 'perbaruiFoto']);
         Route::delete('/galeri-foto/{id}', [GaleriController::class, 'hapusFoto']);
     });
 
     Route::middleware('izin:laporan_absensi,lihat')->group(function () {
         Route::get('/absensi/rekap', [AbsensiController::class, 'rekap']);
-        Route::get('/absensi/rekap/export', [AbsensiController::class, 'export']);
+        Route::get('/absensi/rekap/export', [AbsensiController::class, 'export'])->middleware('throttle:pdf');
         Route::get('/absensi/harian', [AbsensiController::class, 'harian']);
     });
 
@@ -191,10 +191,10 @@ Route::middleware(['auth:sanctum', 'akun.aktif', 'password.diganti', 'throttle:a
     Route::get('/murid/tahun-lulus', [StatusMuridController::class, 'tahunLulus'])->middleware('izin:data_murid,lihat');
 
     Route::middleware('izin:data_murid,kelola')->group(function () {
-        Route::post('/murid', [MuridController::class, 'store']);
-        Route::put('/murid/{id}', [MuridController::class, 'update']);
+        Route::post('/murid', [MuridController::class, 'store'])->middleware('throttle:unggah-foto');
+        Route::put('/murid/{id}', [MuridController::class, 'update'])->middleware('throttle:unggah-foto');
         Route::delete('/murid/{id}', [MuridController::class, 'destroy']);
-        Route::get('/murid/{id}/kartu-akun', [MuridController::class, 'kartuAkun']);
+        Route::get('/murid/{id}/kartu-akun', [MuridController::class, 'kartuAkun'])->middleware('throttle:pdf');
         Route::patch('/murid/{id}/berkas', [MuridController::class, 'berkas']);
 
         Route::patch('/murid/{id}/status', [StatusMuridController::class, 'ubah']);
@@ -212,38 +212,38 @@ Route::middleware(['auth:sanctum', 'akun.aktif', 'password.diganti', 'throttle:a
         Route::get('/kelas/{id}/absensi-murid', [AbsensiMuridController::class, 'index']);
         Route::put('/kelas/{id}/absensi-murid', [AbsensiMuridController::class, 'update']);
         Route::get('/kelas/{id}/absensi-murid/rekap', [AbsensiMuridController::class, 'rekap']);
-        Route::get('/kelas/{id}/absensi-murid/rekap/export', [AbsensiMuridController::class, 'export']);
+        Route::get('/kelas/{id}/absensi-murid/rekap/export', [AbsensiMuridController::class, 'export'])->middleware('throttle:pdf');
         Route::get('/kelas/{id}/hari-sekolah', [HariSekolahKelasController::class, 'show']);
         Route::put('/kelas/{id}/hari-sekolah', [HariSekolahKelasController::class, 'ubahHari']);
         Route::post('/kelas/{id}/libur', [HariSekolahKelasController::class, 'tambahLibur']);
         Route::delete('/kelas/{id}/libur/{libur_id}', [HariSekolahKelasController::class, 'hapusLibur']);
-        Route::get('/kelas/{id}/rapor/pdf', [RaporController::class, 'pdfKelas']);
+        Route::get('/kelas/{id}/rapor/pdf', [RaporController::class, 'pdfKelas'])->middleware('throttle:pdf');
         Route::get('/elemen-penilaian', [ElemenPenilaianController::class, 'index']);
 
         // Izin per grup diperiksa di controller: grup pengaturan diatur modul yang berbeda-beda.
         Route::get('/pengaturan', [PengaturanController::class, 'index']);
         Route::put('/pengaturan', [PengaturanController::class, 'update']);
 
-        Route::post('/kegiatan', [KegiatanKelasController::class, 'store']);
+        Route::post('/kegiatan', [KegiatanKelasController::class, 'store'])->middleware('throttle:unggah-foto');
         Route::put('/kegiatan/{id}', [KegiatanKelasController::class, 'update']);
         Route::delete('/kegiatan/{id}', [KegiatanKelasController::class, 'destroy']);
-        Route::post('/kegiatan/{id}/foto', [KegiatanKelasController::class, 'tambahFoto']);
+        Route::post('/kegiatan/{id}/foto', [KegiatanKelasController::class, 'tambahFoto'])->middleware('throttle:unggah-foto');
         Route::put('/kegiatan-foto/{id}', [KegiatanKelasController::class, 'perbaruiFoto']);
         Route::delete('/kegiatan-foto/{id}', [KegiatanKelasController::class, 'hapusFoto']);
 
         Route::get('/rapor', [RaporController::class, 'index']);
         Route::get('/rapor/{id}', [RaporController::class, 'show']);
-        Route::get('/rapor/{id}/pdf', [RaporController::class, 'pdf']);
+        Route::get('/rapor/{id}/pdf', [RaporController::class, 'pdf'])->middleware('throttle:pdf');
         Route::post('/rapor', [RaporController::class, 'store']);
         Route::put('/rapor/{id}', [RaporController::class, 'update']);
-        Route::post('/rapor/{id}/detail/{detail_id}/foto', [RaporController::class, 'foto']);
+        Route::post('/rapor/{id}/detail/{detail_id}/foto', [RaporController::class, 'foto'])->middleware('throttle:unggah-foto');
         Route::post('/rapor/{id}/ajukan', [RaporController::class, 'ajukan']);
 
         // Petugas keuangan atau wali kelas murid itu; diperiksa TagihanPolicy.
         Route::post('/tagihan/{id}/pembayaran', [PembayaranController::class, 'bayar']);
 
-        Route::post('/pengumuman', [PengumumanController::class, 'store']);
-        Route::put('/pengumuman/{id}', [PengumumanController::class, 'update']);
+        Route::post('/pengumuman', [PengumumanController::class, 'store'])->middleware('throttle:unggah-foto');
+        Route::put('/pengumuman/{id}', [PengumumanController::class, 'update'])->middleware('throttle:unggah-foto');
         Route::delete('/pengumuman/{id}', [PengumumanController::class, 'destroy']);
 
         Route::get('/absensi/hari-ini', [AbsensiController::class, 'hariIni']);
@@ -262,7 +262,7 @@ Route::middleware(['auth:sanctum', 'akun.aktif', 'password.diganti', 'throttle:a
     Route::get('/pembayaran', [PembayaranController::class, 'index']);
     Route::get('/pembayaran/{id}', [PembayaranController::class, 'show']);
     Route::get('/pembayaran/{id}/bukti', [PembayaranController::class, 'bukti']);
-    Route::get('/pembayaran/{id}/kwitansi', [PembayaranController::class, 'kwitansi']);
+    Route::get('/pembayaran/{id}/kwitansi', [PembayaranController::class, 'kwitansi'])->middleware('throttle:pdf');
 
     Route::get('/dashboard', DashboardController::class);
 
@@ -283,13 +283,13 @@ Route::middleware(['auth:sanctum', 'akun.aktif', 'password.diganti', 'throttle:a
         Route::get('/pendaftaran', [PendaftaranController::class, 'index']);
         Route::get('/pendaftaran/{id}', [PendaftaranController::class, 'show']);
     });
-    Route::post('/pendaftaran', [PendaftaranController::class, 'store'])->middleware('role:wali_murid');
+    Route::post('/pendaftaran', [PendaftaranController::class, 'store'])->middleware(['role:wali_murid', 'throttle:pendaftaran']);
 
     Route::middleware('role:wali_murid')->prefix('wali')->group(function () {
         Route::put('/profil', ProfilWaliController::class);
         Route::post('/tambah-anak', [AnakController::class, 'tambah'])->middleware('throttle:tambah-anak');
         Route::get('/anak', [AnakController::class, 'index']);
-        Route::patch('/anak/{id}', [AnakController::class, 'lengkapi']);
+        Route::patch('/anak/{id}', [AnakController::class, 'lengkapi'])->middleware('throttle:lengkapi-anak');
     });
 });
 
@@ -305,6 +305,6 @@ Route::prefix('public')->middleware('throttle:api')->group(function () {
     Route::get('/galeri/{slug}', [PublikController::class, 'detailGaleri']);
     Route::get('/guru', [PublikController::class, 'guru']);
     Route::get('/ppdb', [PublikController::class, 'ppdb']);
-    Route::post('/pendaftaran', [PendaftaranController::class, 'storePublik'])->middleware('throttle:pendaftaran-publik');
+    Route::post('/pendaftaran', [PendaftaranController::class, 'storePublik'])->middleware('throttle:pendaftaran');
     Route::get('/pendaftaran/status', [PendaftaranController::class, 'statusPublik'])->middleware('throttle:status-pendaftaran');
 });

@@ -6,6 +6,7 @@ use App\Enums\Perangkat;
 use App\Enums\Role;
 use App\Enums\StatusAkun;
 use App\Exceptions\AksesAkunDitolakException;
+use App\Exceptions\BusinessRuleException;
 use App\Exceptions\LayananTidakTersediaException;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -13,16 +14,28 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Support\Timebox;
 use Illuminate\Validation\ValidationException;
 
 class AuthService
 {
     private const ROLE_STAFF = [Role::SuperAdmin, Role::Guru];
 
+    /** Kolom yang menentukan boleh tidaknya akun masuk. */
+    private const KOLOM_KREDENSIAL = ['password', 'email', 'username', 'google_sub', 'status'];
+
+    private const TAUTAN_RESET_PER_JAM = 3;
+
+    /** Lebih lama dari satu kali hashing password, supaya waktu respons tidak membedakan email terdaftar dan tidak. */
+    private const MIKRODETIK_RESPONS_RESET = 1_000_000;
+
     public function __construct(
         private readonly MediaService $media,
         private readonly GoogleIdTokenVerifier $google,
+        private readonly WaliMuridService $waliMurid,
+        private readonly Timebox $timebox,
     ) {}
 
     /**
@@ -120,11 +133,36 @@ class AuthService
         }
     }
 
-    public function buatToken(User $user, Perangkat $perangkat): string
+    /**
+     * Reset password, ganti email, dan penonaktifan akun mencabut semua token. Kalau salah satunya selesai setelah
+     * kredensial diperiksa, token baru tidak boleh terbit dari kredensial lama itu.
+     *
+     * @throws BusinessRuleException
+     */
+    private function buatToken(User $user, Perangkat $perangkat): string
     {
-        $user->forceFill(['last_login_at' => now()])->save();
+        return DB::transaction(function () use ($user, $perangkat): string {
+            $this->pastikanKredensialTetap($user);
+            $user->forceFill(['last_login_at' => now()])->save();
 
-        return $user->createToken($perangkat->value)->plainTextToken;
+            return $user->createToken($perangkat->value)->plainTextToken;
+        });
+    }
+
+    /**
+     * Harus dipanggil di dalam transaksi; baris akunnya dikunci sampai transaksi selesai.
+     *
+     * @throws BusinessRuleException
+     */
+    private function pastikanKredensialTetap(User $user): void
+    {
+        $terkini = User::query()->lockForUpdate()->find($user->id);
+
+        foreach (self::KOLOM_KREDENSIAL as $kolom) {
+            if ($terkini?->getRawOriginal($kolom) !== $user->getRawOriginal($kolom)) {
+                throw new BusinessRuleException('Data login akun ini baru saja diubah. Masuk lagi dengan data yang terbaru.');
+            }
+        }
     }
 
     public function logout(User $user): void
@@ -134,26 +172,30 @@ class AuthService
 
     /**
      * Hanya Kepala Sekolah yang dikirimi tautan: guru login lewat Google, dan wali murid tidak punya email serta
-     * meminta reset password ke sekolah. Hasilnya tidak dibedakan ke klien supaya keberadaan email tidak bocor.
+     * meminta reset password ke sekolah. Hasil dan waktu responsnya tidak dibedakan ke klien supaya keberadaan email
+     * tidak bocor. Lewat batas per jam, tautan terakhir yang sudah dikirim tetap berlaku.
      */
     public function kirimTautanResetPassword(string $email): void
     {
-        if ($this->akunPassword($email) !== null) {
-            Password::broker()->sendResetLink(['email' => $email]);
-        }
+        $this->timebox->call(function () use ($email): void {
+            if ($this->akunPassword($email) !== null) {
+                RateLimiter::attempt("tautan-reset:{$email}", self::TAUTAN_RESET_PER_JAM, fn () => Password::broker()->sendResetLink(['email' => $email]), 3600);
+            }
+        }, self::MIKRODETIK_RESPONS_RESET);
     }
 
     public function resetPassword(string $token, string $email, string $passwordBaru): void
     {
-        $status = $this->akunPassword($email) === null
+        $status = $this->timebox->call(fn (): string => $this->akunPassword($email) === null
             ? Password::INVALID_USER
             : Password::broker()->reset(
                 ['token' => $token, 'email' => $email, 'password' => $passwordBaru],
-                function (User $user, string $password): void {
+                fn (User $user, string $password) => DB::transaction(function () use ($user, $password): void {
+                    User::query()->lockForUpdate()->findOrFail($user->id);
                     $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
                     $user->tokens()->delete();
-                },
-            );
+                }),
+            ), self::MIKRODETIK_RESPONS_RESET);
 
         if ($status !== Password::PASSWORD_RESET) {
             throw ValidationException::withMessages([
@@ -169,18 +211,11 @@ class AuthService
     {
         $avatarLama = $user->avatar_path;
 
-        DB::transaction(function () use ($user, $data, $avatar): void {
-            $user->fill([
-                'name' => $data['name'],
-                'no_hp' => $data['no_hp'] ?? $user->no_hp,
-            ]);
-
-            if ($avatar !== null) {
-                $user->avatar_path = $this->media->simpanGambar($avatar, MediaService::DISK_PUBLIK, 'avatar');
-            }
-
-            $user->save();
-        });
+        $this->media->denganGambar($avatar, MediaService::DISK_PUBLIK, 'avatar', fn (?string $avatarBaru) => $user->fill([
+            'name' => $data['name'],
+            'no_hp' => $data['no_hp'] ?? $user->no_hp,
+            'avatar_path' => $avatarBaru ?? $avatarLama,
+        ])->save());
 
         if ($avatar !== null) {
             $this->media->hapus($avatarLama, MediaService::DISK_PUBLIK);
@@ -190,13 +225,22 @@ class AuthService
     }
 
     /**
-     * Sesi lain (perangkat lain) ikut dikeluarkan; sesi yang sedang dipakai tetap berlaku.
+     * Sesi lain (perangkat lain) ikut dikeluarkan; sesi yang sedang dipakai tetap berlaku. Setelah wali mengganti
+     * password awalnya, anak-anaknya hanya bisa ditautkan ke akun lain oleh Kepala Sekolah.
+     *
+     * @throws BusinessRuleException password diubah dari tempat lain setelah password lama diperiksa
      */
     public function gantiPassword(User $user, string $passwordBaru): void
     {
-        $user->forceFill(['password' => $passwordBaru, 'wajib_ganti_password' => false])->save();
+        DB::transaction(function () use ($user, $passwordBaru): void {
+            $this->pastikanKredensialTetap($user);
+            $user->forceFill(['password' => $passwordBaru, 'wajib_ganti_password' => false])->save();
+            $user->tokens()->whereKeyNot($user->currentAccessToken()->getKey())->delete();
 
-        $user->tokens()->whereKeyNot($user->currentAccessToken()->getKey())->delete();
+            if ($user->waliMurid !== null) {
+                $this->waliMurid->kunciTautanAnak($user->waliMurid);
+            }
+        });
     }
 
     /**

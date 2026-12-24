@@ -152,8 +152,8 @@ return [
      */
     'flatten_deep_query_parameters' => true,
 
+    // Tanpa grup `web`: sesinya menulis satu file per permintaan, termasuk yang ditolak di production.
     'middleware' => [
-        'web',
         RestrictedDocsAccess::class,
     ],
 

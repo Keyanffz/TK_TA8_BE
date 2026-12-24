@@ -333,3 +333,43 @@ it('membiarkan guru masuk dengan akun Google baru beremail sama setelah tautanny
 
     expect($guru->user->fresh()?->google_sub)->toBe('100000000000000000002');
 });
+
+it('mewajibkan password saat Kepala Sekolah mengganti email akunnya sendiri', function (array $isian, string $pesan) {
+    $this->kepsek->update(['email' => 'sekolah@tkta8.test', 'password' => 'rahasia123']);
+    $url = "/api/v1/guru/{$this->kepsek->guru->id}";
+
+    $this->actingAs($this->kepsek)->putJson($url, dataGuru(['email' => 'penyusup@gmail.com', ...$isian]))
+        ->assertStatus(422)
+        ->assertJsonPath('errors.current_password.0', $pesan);
+    expect($this->kepsek->fresh()?->email)->toBe('sekolah@tkta8.test');
+
+    $this->actingAs($this->kepsek)->putJson($url, dataGuru(['email' => ' Sekolah@TKTA8.test ']))->assertOk();
+    $this->actingAs($this->kepsek)->putJson($url, dataGuru(['email' => 'sekolah.baru@tkta8.test', 'current_password' => 'rahasia123']))
+        ->assertOk()
+        ->assertJsonPath('data.user.email', 'sekolah.baru@tkta8.test');
+})->with([
+    'tanpa password' => [[], 'Masukkan password Anda untuk mengganti email akun ini.'],
+    'password salah' => [['current_password' => 'salahsalah1'], 'Password salah.'],
+]);
+
+it('membatasi tebakan password lewat ganti email 10 kali per jam', function () {
+    $this->kepsek->update(['email' => 'sekolah@tkta8.test', 'password' => 'rahasia123']);
+    $kirim = fn (array $isian) => $this->actingAs($this->kepsek)->putJson("/api/v1/guru/{$this->kepsek->guru->id}", dataGuru($isian));
+
+    foreach (range(1, 10) as $_) {
+        $kirim(['email' => 'penyusup@gmail.com', 'current_password' => 'salahsalah1'])->assertStatus(422);
+    }
+
+    $kirim(['email' => 'penyusup@gmail.com', 'current_password' => 'rahasia123'])->assertTooManyRequests();
+});
+
+it('mencatat penggantian email akun di log aktivitas', function () {
+    $guru = buatGuru(atributGuru: ['user_id' => User::factory()->create(['email' => 'nur.aini@gmail.com'])]);
+
+    $this->actingAs($this->kepsek)->putJson("/api/v1/guru/{$guru->id}", dataGuru(['email' => 'nuraini.baru@gmail.com']))->assertOk();
+    $this->actingAs($this->kepsek)->putJson("/api/v1/guru/{$guru->id}", dataGuru(['email' => 'nuraini.baru@gmail.com']))->assertOk();
+
+    $log = Activity::query()->where('event', 'email_diubah')->sole();
+    expect($log->causer_id)->toBe($this->kepsek->id)
+        ->and($log->properties->all())->toBe(['dari' => 'nur.aini@gmail.com', 'ke' => 'nuraini.baru@gmail.com']);
+});

@@ -10,6 +10,7 @@ use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Services\AuthService;
 use App\Support\ApiResponse;
+use App\Support\IpDikenal;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\JsonResponse;
 
@@ -23,7 +24,8 @@ class AuthController extends Controller
      * Hanya untuk Kepala Sekolah (`user.role` = `super_admin`). Guru tidak punya password dan masuk lewat
      * `POST /auth/staff/google`. Email yang tidak terdaftar, password salah, akun guru, dan akun wali murid mendapat
      * balasan yang sama. Akun nonaktif ditolak 403 `ACCOUNT_INACTIVE`. Dibatasi 3 percobaan per menit per email dan
-     * IP, dan 10 percobaan per menit per IP; balasan 429 membawa header `Retry-After`.
+     * IP, 10 percobaan per menit per IP, dan 20 kegagalan per jam per email dari IP mana pun; balasan 429 membawa header
+     * `Retry-After`.
      */
     public function loginStaff(LoginStaffRequest $request): JsonResponse
     {
@@ -32,6 +34,7 @@ class AuthController extends Controller
             $request->string('password')->toString(),
             $request->perangkat(),
         );
+        IpDikenal::ingat("staff:{$hasil['user']->email}", $request->ip());
 
         return ApiResponse::success([
             'token' => $hasil['token'],
@@ -67,8 +70,8 @@ class AuthController extends Controller
      * wali murid mendapat balasan yang sama. Password awal akun wali adalah tanggal lahir anak (DDMMYYYY). Selama
      * `user.wajib_ganti_password` bernilai `true`, token hanya bisa dipakai untuk `GET /auth/me`,
      * `PUT /auth/password`, dan `POST /auth/logout`; endpoint lain membalas 403 `PASSWORD_WAJIB_DIGANTI`.
-     * Dibatasi 5 percobaan per menit per NIS dan IP, dan 20 percobaan per menit per IP; balasan 429 membawa
-     * header `Retry-After`.
+     * Dibatasi 5 percobaan per menit per NIS dan IP, 20 percobaan per menit per IP, serta 10 kegagalan per jam dan 30
+     * per hari per NIS dari IP mana pun; balasan 429 membawa header `Retry-After`.
      */
     public function loginWali(LoginWaliRequest $request): JsonResponse
     {
@@ -77,6 +80,7 @@ class AuthController extends Controller
             $request->string('password')->toString(),
             $request->perangkat(),
         );
+        IpDikenal::ingat("wali:{$hasil['user']->username}", $request->ip());
 
         return ApiResponse::success([
             'token' => $hasil['token'],

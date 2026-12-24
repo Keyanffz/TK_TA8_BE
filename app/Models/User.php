@@ -62,7 +62,16 @@ class User extends Authenticatable
      */
     protected function email(): Attribute
     {
-        return Attribute::make(set: fn (?string $email): ?string => $email === null ? null : Str::lower(trim($email)));
+        return Attribute::make(set: fn (?string $email): ?string => $email === null ? null : self::normalkanEmail($email));
+    }
+
+    /**
+     * Satu bentuk email untuk penyimpanan, pencarian akun, klaim Google, dan kunci pembatas percobaan. Kolomnya
+     * berkolasi biner, jadi dua alamat dianggap sama hanya kalau bentuk ini sama persis.
+     */
+    public static function normalkanEmail(string $email): string
+    {
+        return Str::lower(trim($email));
     }
 
     /**
@@ -71,23 +80,6 @@ class User extends Authenticatable
     public function scopeKepalaSekolahAktif(Builder $query): void
     {
         $query->where('role', Role::SuperAdmin)->where('status', StatusAkun::Aktif);
-    }
-
-    /**
-     * Penerima notifikasi `pembayaran_masuk`: Kepala Sekolah dan guru berizin kelola keuangan yang akunnya aktif.
-     *
-     * @param  Builder<self>  $query
-     */
-    public function scopePetugasKeuanganAktif(Builder $query): void
-    {
-        $query->where('status', StatusAkun::Aktif)
-            ->where(fn (Builder $user) => $user
-                ->where('role', Role::SuperAdmin)
-                ->orWhere(fn (Builder $guru) => $guru
-                    ->where('role', Role::Guru)
-                    ->whereHas('guru.izin', fn (Builder $izin) => $izin
-                        ->where('modul', ModulIzin::Keuangan)
-                        ->where('level', LevelIzin::Kelola))));
     }
 
     /**
