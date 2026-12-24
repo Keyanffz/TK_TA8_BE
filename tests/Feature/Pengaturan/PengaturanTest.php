@@ -84,6 +84,8 @@ it('memvalidasi nilai per kunci dan menolak kunci yang tidak dikenal', function 
     'jatuh tempo 31' => [['keuangan.tanggal_jatuh_tempo' => 31], 'keuangan.tanggal_jatuh_tempo'],
     'nama sekolah kosong' => [['profil.nama_sekolah' => ''], 'profil.nama_sekolah'],
     'email salah' => [['profil.email' => 'bukan-email'], 'profil.email'],
+    'peta dari situs lain' => [['profil.maps_embed_url' => 'https://peta.example.test/maps/embed?pb=1'], 'profil.maps_embed_url'],
+    'peta dengan domain Google di bagian user' => [['profil.maps_embed_url' => 'https://www.google.com@situs.test/maps/embed'], 'profil.maps_embed_url'],
     'misi bukan daftar' => [['profil.misi' => 'satu misi'], 'profil.misi'],
     'program tanpa judul' => [['landing.program' => [['deskripsi' => 'x', 'ikon' => 'blocks']]], 'landing.program.0.judul'],
     'ikon berisi spasi' => [['landing.keunggulan' => [['judul' => 'Guru', 'ikon' => 'user check']]], 'landing.keunggulan.0.ikon'],
@@ -415,4 +417,14 @@ it('hanya mengembalikan grup yang dikirim guru setelah menyimpan pengaturan', fu
 
     $semua = $this->actingAs($this->kepsek)->putJson('/api/v1/pengaturan', ['items' => ['profil.visi' => 'Anak ceria.']])->json('data');
     expect(array_keys($semua))->toContain('absensi.radius_meter');
+});
+
+it('menerima alamat sematan Google Maps dan mengosongkannya', function (?string $alamat) {
+    $this->actingAs($this->kepsek)->putJson('/api/v1/pengaturan', ['items' => ['profil.maps_embed_url' => $alamat]])->assertOk();
+})->with(['https://www.google.com/maps/embed?pb=!1m18', 'https://maps.google.com/maps?q=-6.99,110.42&output=embed', null]);
+
+it('menolak daftar yang jauh melebihi batas tanpa memeriksa isiannya satu per satu', function () {
+    $this->actingAs($this->kepsek)->putJson('/api/v1/pengaturan', ['items' => ['profil.misi' => array_fill(0, 5000, 0)]])
+        ->assertStatus(422)
+        ->assertJson(fn ($json) => $json->has('errors', 1)->etc());
 });

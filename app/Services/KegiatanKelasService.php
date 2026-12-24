@@ -56,19 +56,14 @@ class KegiatanKelasService
      */
     public function tambahFoto(KegiatanKelas $kegiatan, array $foto): KegiatanKelas
     {
+        // Diperiksa sebelum foto diolah, lalu diulang setelah barisnya dikunci.
+        $this->pastikanMuat($kegiatan, count($foto));
         $path = $this->simpanFoto($foto);
 
         try {
             DB::transaction(function () use ($kegiatan, $path): void {
                 $kegiatan = KegiatanKelas::query()->lockForUpdate()->findOrFail($kegiatan->id);
-                $jumlah = $kegiatan->foto()->count();
-
-                if ($jumlah + count($path) > self::MAKSIMAL_FOTO_PER_KEGIATAN) {
-                    $sisa = self::MAKSIMAL_FOTO_PER_KEGIATAN - $jumlah;
-
-                    throw new BusinessRuleException('Satu kegiatan paling banyak berisi '.self::MAKSIMAL_FOTO_PER_KEGIATAN." foto. Kegiatan ini masih bisa ditambah {$sisa} foto.");
-                }
-
+                $this->pastikanMuat($kegiatan, count($path));
                 $this->lampirkanFoto($kegiatan, $path, (int) $kegiatan->foto()->max('urutan') + 1);
             });
         } catch (Throwable $e) {
@@ -78,6 +73,18 @@ class KegiatanKelasService
         }
 
         return $kegiatan;
+    }
+
+    /**
+     * @throws BusinessRuleException
+     */
+    private function pastikanMuat(KegiatanKelas $kegiatan, int $tambahan): void
+    {
+        $sisa = self::MAKSIMAL_FOTO_PER_KEGIATAN - $kegiatan->foto()->count();
+
+        if ($tambahan > $sisa) {
+            throw new BusinessRuleException('Satu kegiatan paling banyak berisi '.self::MAKSIMAL_FOTO_PER_KEGIATAN." foto. Kegiatan ini masih bisa ditambah {$sisa} foto.");
+        }
     }
 
     public function hapus(KegiatanKelas $kegiatan): void

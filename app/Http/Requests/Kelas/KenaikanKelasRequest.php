@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Kelas;
 
 use App\Enums\StatusKelasMurid;
+use App\Http\Requests\Concerns\MembatasiDaftarIsian;
+use App\Http\Requests\Murid\UbahStatusMassalRequest;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -11,6 +13,8 @@ use Illuminate\Validation\Rule;
  */
 class KenaikanKelasRequest extends FormRequest
 {
+    use MembatasiDaftarIsian;
+
     /**
      * @return array<string, mixed>
      */
@@ -18,8 +22,8 @@ class KenaikanKelasRequest extends FormRequest
     {
         return [
             'tahun_ajaran_tujuan_id' => ['required', 'integer', Rule::exists('tahun_ajaran', 'id')],
-            'penempatan' => ['required', 'array', 'min:1'],
-            'penempatan.*.murid_id' => ['required', 'integer', 'distinct', Rule::exists('murid', 'id')->withoutTrashed()],
+            'penempatan' => ['required', 'array', 'min:1', 'max:'.UbahStatusMassalRequest::MAKSIMAL_MURID],
+            'penempatan.*.murid_id' => ['bail', 'required', 'integer', 'distinct', Rule::exists('murid', 'id')->withoutTrashed()],
             'penempatan.*.status' => [
                 'required',
                 Rule::enum(StatusKelasMurid::class)->only([StatusKelasMurid::Naik, StatusKelasMurid::Tinggal, StatusKelasMurid::Lulus]),

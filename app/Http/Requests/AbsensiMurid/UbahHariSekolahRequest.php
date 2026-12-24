@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\AbsensiMurid;
 
+use App\Http\Requests\Concerns\MembatasiDaftarIsian;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UbahHariSekolahRequest extends FormRequest
 {
+    use MembatasiDaftarIsian;
+
     /**
      * @return array<string, mixed>
      */

@@ -3,12 +3,16 @@
 namespace App\Http\Requests\AbsensiMurid;
 
 use App\Enums\StatusAbsensiMurid;
+use App\Http\Requests\Concerns\MembatasiDaftarIsian;
+use App\Http\Requests\Kelas\SimpanKelasRequest;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 class SimpanAbsensiMuridRequest extends FormRequest
 {
+    use MembatasiDaftarIsian;
+
     /**
      * @return array<string, mixed>
      */
@@ -18,8 +22,8 @@ class SimpanAbsensiMuridRequest extends FormRequest
             /** `YYYY-MM-DD`. */
             'tanggal' => ['required', 'date_format:Y-m-d'],
             /** Semua murid aktif kelas itu, masing-masing sekali. */
-            'absensi' => ['required', 'array', 'list'],
-            'absensi.*.murid_id' => ['required', 'integer', 'distinct'],
+            'absensi' => ['required', 'array', 'list', 'max:'.SimpanKelasRequest::KAPASITAS_MAKSIMAL],
+            'absensi.*.murid_id' => ['bail', 'required', 'integer', 'distinct'],
             'absensi.*.status' => ['required', Rule::enum(StatusAbsensiMurid::class)],
             'absensi.*.keterangan' => ['nullable', 'string', 'max:255'],
         ];
@@ -31,6 +35,7 @@ class SimpanAbsensiMuridRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'absensi.max' => 'Satu kelas paling banyak berisi '.SimpanKelasRequest::KAPASITAS_MAKSIMAL.' murid. Muat ulang daftar murid, lalu simpan lagi.',
             'absensi.*.murid_id.distinct' => 'Satu murid hanya boleh muncul sekali.',
             'absensi.*.status.required' => 'Pilih status untuk setiap murid.',
         ];

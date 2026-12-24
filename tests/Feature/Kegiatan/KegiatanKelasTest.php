@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Hubungan;
+use App\Enums\StatusKelasMurid;
 use App\Models\KegiatanFoto;
 use App\Models\KegiatanKelas;
 use App\Models\Kelas;
@@ -205,4 +206,16 @@ it('menolak foto yang melewati batas 30 per kegiatan tanpa meninggalkan file', f
 
 it('menolak wali murid mencatat kegiatan', function () {
     $this->actingAs($this->ibu->user)->post('/api/v1/kegiatan', dataKegiatan($this->kelasA1->id))->assertForbidden();
+});
+
+it('menutup kegiatan kelas dan beranda untuk wali yang anaknya sudah keluar dari kelas itu', function () {
+    $kegiatan = KegiatanKelas::factory()->for($this->kelasA1)->create(['guru_id' => $this->buAini->id]);
+    $this->actingAs($this->ibu->user)->getJson("/api/v1/kegiatan/{$kegiatan->id}")->assertOk();
+    $this->getJson('/api/v1/dashboard')->assertJsonCount(1, 'data.kegiatan_terbaru');
+
+    $this->kelasA1->kelasMurid()->update(['status' => StatusKelasMurid::Keluar]);
+
+    $this->getJson("/api/v1/kegiatan/{$kegiatan->id}")->assertNotFound();
+    $this->getJson('/api/v1/kegiatan')->assertJsonCount(0, 'data');
+    $this->getJson('/api/v1/dashboard')->assertJsonCount(0, 'data.kegiatan_terbaru');
 });

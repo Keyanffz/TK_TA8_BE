@@ -36,7 +36,7 @@ class SimpanAlbumRequest extends FormRequest
 
     public function cover(): ?UploadedFile
     {
-        $file = $this->file('cover');
+        $file = $this->validated('cover');
 
         return $file instanceof UploadedFile ? $file : null;
     }

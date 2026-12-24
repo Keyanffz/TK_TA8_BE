@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Kegiatan;
 
+use App\Http\Requests\Concerns\MembatasiDaftarIsian;
 use App\Services\KegiatanKelasService;
 use App\Services\MediaService;
 use Illuminate\Foundation\Http\FormRequest;
@@ -9,6 +10,8 @@ use Illuminate\Http\UploadedFile;
 
 class TambahFotoKegiatanRequest extends FormRequest
 {
+    use MembatasiDaftarIsian;
+
     /**
      * @return array<string, mixed>
      */
@@ -25,6 +28,6 @@ class TambahFotoKegiatanRequest extends FormRequest
      */
     public function foto(): array
     {
-        return array_values(array_filter((array) $this->file('foto', []), fn (mixed $file): bool => $file instanceof UploadedFile));
+        return array_values(array_filter((array) $this->validated('foto', []), fn (mixed $file): bool => $file instanceof UploadedFile));
     }
 }
