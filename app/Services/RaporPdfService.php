@@ -21,6 +21,8 @@ use Illuminate\Support\Str;
  */
 class RaporPdfService
 {
+    private const RELASI = ['murid', 'kelas', 'tahunAjaran', 'pembuat.user', 'penyetuju', 'detail.elemenPenilaian'];
+
     public function __construct(private readonly PengaturanService $pengaturan) {}
 
     public function buat(Rapor $rapor): DokumenPdf
@@ -55,7 +57,7 @@ class RaporPdfService
             ->where('tahun_ajaran_id', $kelas->tahun_ajaran_id)
             ->where('semester', $semester)
             ->where('status', StatusRapor::Terbit)
-            ->with('murid')
+            ->with(self::RELASI)
             ->get()
             ->sortBy(fn (Rapor $satu): string => $satu->murid->nama_lengkap)
             ->values();
@@ -74,7 +76,7 @@ class RaporPdfService
      */
     public function isi(Rapor $rapor): array
     {
-        $rapor->loadMissing(['murid', 'kelas', 'tahunAjaran', 'pembuat.user', 'penyetuju', 'detail.elemenPenilaian']);
+        $rapor->loadMissing(self::RELASI);
         $diskPrivat = Storage::disk(MediaService::DISK_PRIVAT);
 
         $detail = $rapor->detail->sortBy(fn (RaporDetail $satu): int => $satu->elemenPenilaian->urutan)->values()

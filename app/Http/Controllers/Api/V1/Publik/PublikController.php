@@ -69,7 +69,7 @@ class PublikController extends Controller
      */
     public function pengumuman(HalamanRequest $request): JsonResponse
     {
-        $pengumuman = Pengumuman::query()->where('is_publik', true)->terbit()
+        $pengumuman = Pengumuman::query()->publik()
             ->orderByDesc('is_pinned')->orderByDesc('published_at')->orderByDesc('id')
             ->paginate($request->perHalaman())
             ->withQueryString();
@@ -79,7 +79,7 @@ class PublikController extends Controller
 
     public function detailPengumuman(string $slug): JsonResponse
     {
-        $pengumuman = Pengumuman::query()->where('is_publik', true)->terbit()->where('slug', $slug)->firstOrFail();
+        $pengumuman = Pengumuman::query()->publik()->where('slug', $slug)->firstOrFail();
 
         return ApiResponse::success(new PengumumanPublikResource($pengumuman));
     }
@@ -91,7 +91,7 @@ class PublikController extends Controller
     #[Response(200, 'File lampiran (PDF, atau gambar JPEG)', mediaType: 'application/octet-stream', type: 'string', format: 'binary')]
     public function lampiranPengumuman(string $slug, MediaService $media): StreamedResponse
     {
-        $pengumuman = Pengumuman::query()->where('is_publik', true)->terbit()->where('slug', $slug)
+        $pengumuman = Pengumuman::query()->publik()->where('slug', $slug)
             ->whereNotNull('lampiran_path')->firstOrFail();
         $respons = $media->responsPrivat((string) $pengumuman->lampiran_path, $pengumuman->lampiran_nama) ?? abort(404);
 

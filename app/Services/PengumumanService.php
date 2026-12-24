@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Enums\Role;
 use App\Enums\StatusAkun;
-use App\Enums\StatusKelasMurid;
 use App\Enums\TargetPengumuman;
 use App\Jobs\KirimNotifikasiPengumuman;
 use App\Models\Kelas;
@@ -50,6 +49,7 @@ class PengumumanService
                 $pengumuman = Pengumuman::query()->create([
                     ...$data,
                     ...$kolomLampiran,
+                    'is_publik' => $this->bolehPublik($data, false),
                     'isi' => Purify::clean((string) $data['isi']),
                     'slug' => SlugUnik::dari(Pengumuman::withTrashed(), (string) $data['judul'], 'pengumuman'),
                     'penulis_id' => $penulis->id,
@@ -91,8 +91,6 @@ class PengumumanService
         ?UploadedFile $lampiran,
         bool $hapusLampiran,
     ): Pengumuman {
-        $baruTerbit = $terbitkan && $pengumuman->published_at === null;
-        $lampiranLama = $pengumuman->lampiran_path;
         $kolomLampiran = match (true) {
             $lampiran !== null => $this->simpanLampiran($lampiran),
             $hapusLampiran => self::TANPA_LAMPIRAN,
@@ -100,15 +98,20 @@ class PengumumanService
         };
 
         try {
-            DB::transaction(function () use ($pengumuman, $data, $kolomLampiran, $kelasIds, $muridIds, $terbitkan): void {
-                $pengumuman->update([
+            [$baruTerbit, $lampiranLama] = DB::transaction(function () use ($pengumuman, $data, $kolomLampiran, $kelasIds, $muridIds, $terbitkan): array {
+                // Dibaca setelah terkunci, supaya dua permintaan terbit bersamaan tidak mengirim notifikasi dua kali.
+                $sebelum = Pengumuman::query()->lockForUpdate()->findOrFail($pengumuman->id);
+                $pengumuman->setRawAttributes($sebelum->getAttributes(), true)->update([
                     ...$data,
                     ...$kolomLampiran,
+                    'is_publik' => $this->bolehPublik($data, $pengumuman->is_publik),
                     'isi' => Purify::clean((string) $data['isi']),
                     'published_at' => $terbitkan ? ($pengumuman->published_at ?? now()) : null,
                 ]);
                 $pengumuman->kelas()->sync($kelasIds);
                 $pengumuman->murid()->sync($muridIds);
+
+                return [$terbitkan && $sebelum->published_at === null, $sebelum->lampiran_path];
             });
         } catch (Throwable $e) {
             $this->media->hapus($kolomLampiran['lampiran_path'] ?? null, MediaService::DISK_PRIVAT);
@@ -125,6 +128,17 @@ class PengumumanService
         }
 
         return $pengumuman;
+    }
+
+    /**
+     * Hanya pengumuman untuk semua yang tampil di website. Target yang dipersempit mencabutnya walau `is_publik` tidak
+     * ikut dikirim.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function bolehPublik(array $data, bool $sebelumnya): bool
+    {
+        return $data['target'] === TargetPengumuman::Semua->value && (bool) ($data['is_publik'] ?? $sebelumnya);
     }
 
     /**
@@ -177,7 +191,7 @@ class PengumumanService
             TargetPengumuman::Kelas => $this->waliDanGuruKelas(
                 $query,
                 fn (Builder $murid) => $murid->whereHas('kelasMurid', fn (Builder $penempatan) => $penempatan
-                    ->where('status', StatusKelasMurid::Aktif)
+                    ->berjalan()
                     ->whereIn('kelas_id', $pengumuman->kelas->modelKeys())),
                 $pengumuman->kelas->modelKeys(),
             ),

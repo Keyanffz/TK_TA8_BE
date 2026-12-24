@@ -45,10 +45,21 @@ class Pengumuman extends Model
     }
 
     /**
+     * Yang tampil di website tanpa login.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopePublik(Builder $query): void
+    {
+        $query->where('is_publik', true)->where('target', TargetPengumuman::Semua)->terbit();
+    }
+
+    /**
      * Feed pengumuman (B6.10). Kepala Sekolah dan pemegang izin lihat pengumuman: semua, termasuk draft. Guru dan
      * wali murid: pengumuman terbit untuk semua, untuk role-nya, untuk kelas yang diampu / kelas anak,
      * dan untuk murid di kelasnya / anaknya; ditambah pengumuman tulisannya sendiri. Wali yang tidak punya anak aktif
-     * lagi tidak melihat pengumuman untuk semua dan untuk wali murid (sama dengan penerima notifikasinya).
+     * lagi tidak melihat pengumuman untuk semua dan untuk wali murid (sama dengan penerima notifikasinya), dan wali yang
+     * anaknya sudah lulus atau keluar dari sebuah kelas tidak melihat pengumuman kelas itu.
      *
      * @param  Builder<self>  $query
      */
@@ -70,7 +81,7 @@ class Pengumuman extends Model
                         ->where('target', TargetPengumuman::Kelas)
                         ->whereHas('kelas', fn (Builder $kelas) => $user->role === Role::Guru
                             ? $kelas->diampuOleh($user)
-                            : $kelas->whereHas('murid', fn (Builder $murid) => $murid->visibleTo($user))))
+                            : $kelas->diikutiAnak($user)))
                     ->orWhere(fn (Builder $perMurid) => $perMurid
                         ->where('target', TargetPengumuman::Murid)
                         ->whereHas('murid', fn (Builder $murid) => $murid->visibleTo($user)))))

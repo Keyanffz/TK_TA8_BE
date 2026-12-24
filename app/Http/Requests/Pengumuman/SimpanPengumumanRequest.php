@@ -5,6 +5,8 @@ namespace App\Http\Requests\Pengumuman;
 use App\Enums\LevelIzin;
 use App\Enums\ModulIzin;
 use App\Enums\TargetPengumuman;
+use App\Http\Requests\Concerns\MembatasiDaftarIsian;
+use App\Http\Requests\Murid\UbahStatusMassalRequest;
 use App\Models\Kelas;
 use App\Models\Murid;
 use App\Models\User;
@@ -23,6 +25,10 @@ use LogicException;
  */
 class SimpanPengumumanRequest extends FormRequest
 {
+    use MembatasiDaftarIsian;
+
+    private const MAKSIMAL_KELAS = 50;
+
     private const TARGET_GURU = [TargetPengumuman::Kelas, TargetPengumuman::Murid];
 
     /**
@@ -36,10 +42,10 @@ class SimpanPengumumanRequest extends FormRequest
             'judul' => ['required', 'string', 'max:255'],
             'isi' => ['required', 'string', 'max:50000'],
             'target' => ['required', $target],
-            'kelas_ids' => ['required_if:target,'.TargetPengumuman::Kelas->value, 'prohibited_unless:target,'.TargetPengumuman::Kelas->value, 'array'],
-            'kelas_ids.*' => ['integer', 'distinct', 'exists:kelas,id', $this->kelasDiampu(...)],
-            'murid_ids' => ['required_if:target,'.TargetPengumuman::Murid->value, 'prohibited_unless:target,'.TargetPengumuman::Murid->value, 'array'],
-            'murid_ids.*' => ['integer', 'distinct', 'exists:murid,id', $this->muridDiKelasnya(...)],
+            'kelas_ids' => ['required_if:target,'.TargetPengumuman::Kelas->value, 'prohibited_unless:target,'.TargetPengumuman::Kelas->value, 'array', 'max:'.self::MAKSIMAL_KELAS],
+            'kelas_ids.*' => ['bail', 'integer', 'distinct', 'exists:kelas,id', $this->kelasDiampu(...)],
+            'murid_ids' => ['required_if:target,'.TargetPengumuman::Murid->value, 'prohibited_unless:target,'.TargetPengumuman::Murid->value, 'array', 'max:'.UbahStatusMassalRequest::MAKSIMAL_MURID],
+            'murid_ids.*' => ['bail', 'integer', 'distinct', 'exists:murid,id', $this->muridDiKelasnya(...)],
             'is_publik' => ['sometimes', 'boolean', $this->publikHanyaUntukSemua(...)],
             'is_pinned' => ['sometimes', 'boolean'],
             'publish' => ['required', 'boolean'],
@@ -71,7 +77,7 @@ class SimpanPengumumanRequest extends FormRequest
 
     public function lampiran(): ?UploadedFile
     {
-        $file = $this->file('lampiran');
+        $file = $this->validated('lampiran');
 
         return $file instanceof UploadedFile ? $file : null;
     }
