@@ -81,7 +81,7 @@ class AbsensiService
         $pulangAwal = $this->pastikanWaktuAbsen($aturan, $jenis, $sekarang, $keterangan);
         $this->pastikanBolehAbsen($user, $jenis, $sekarang);
 
-        $jarak = $posisi !== null && $lokasi !== null ? $this->jarakDalamRadius($aturan, $lokasi, $posisi) : null;
+        $jarak = $lokasi === null ? null : $this->jarakDalamRadius($aturan, $lokasi, $posisi);
 
         $absensi = $this->simpanDenganFoto($jenis, [
             'user_id' => $user->id,
@@ -111,36 +111,66 @@ class AbsensiService
      * waktunya disimpan di baris absensi dan di log aktivitas (status sebelum dan sesudah). Lampiran baru
      * menggantikan lampiran lama; tanpa lampiran, lampiran lama tetap.
      *
+     * Hari izin, sakit, atau tidak hadir tidak punya absen pulang, jadi absen pulang yang sudah tercatat di tanggal itu
+     * dihapus dan dicatat di log aktivitas.
+     *
+     * @return array{absensi: Absensi, pulang_dihapus: bool}
+     *
      * @throws BusinessRuleException
      */
-    public function koreksi(Absensi $absensi, StatusAbsensi $status, string $catatan, User $pelaku, ?UploadedFile $lampiran = null): Absensi
+    public function koreksi(Absensi $absensi, StatusAbsensi $status, string $catatan, User $pelaku, ?UploadedFile $lampiran = null): array
     {
         $this->pastikanBukanAbsensiSendiri($absensi->user_id, $pelaku);
 
         if ($absensi->jenis !== JenisAbsensi::Masuk) {
             throw new BusinessRuleException('Hanya status absen masuk yang bisa dikoreksi. Absen pulang tidak punya status.');
         }
-        if ($absensi->status === $status) {
-            throw new BusinessRuleException("Status absensi ini sudah {$status->label()}.");
-        }
 
-        $sebelum = $absensi->status;
-        $lampiranLama = $absensi->lampiran_path;
-        $this->denganLampiran($lampiran, function (?string $path) use ($absensi, $status, $catatan, $pelaku, $sebelum): void {
-            $absensi->update([
+        $lampiranLama = null;
+        $pulang = $this->denganLampiran($lampiran, function (?string $path) use ($absensi, $status, $catatan, $pelaku, &$lampiranLama): ?Absensi {
+            $sebelum = Absensi::query()->lockForUpdate()->findOrFail($absensi->id);
+            $lampiranLama = $sebelum->lampiran_path;
+
+            if ($sebelum->status === $status) {
+                throw new BusinessRuleException("Status absensi ini sudah {$status->label()}.");
+            }
+
+            $absensi->setRawAttributes($sebelum->getAttributes(), true)->update([
                 'status' => $status,
                 'catatan_koreksi' => $catatan,
                 'dikoreksi_oleh' => $pelaku->id,
                 'dikoreksi_at' => now(),
                 ...($path === null ? [] : ['lampiran_path' => $path]),
             ]);
-            $this->catatKoreksi($absensi, $sebelum, $pelaku);
+            $this->catatKoreksi($absensi, $sebelum->status, $pelaku);
+
+            return $status->perluAbsenPulang() ? null : $this->hapusAbsenPulang($absensi, $pelaku);
         });
         if ($absensi->lampiran_path !== $lampiranLama) {
             $this->media->hapus($lampiranLama, MediaService::DISK_PRIVAT);
         }
+        foreach ([$pulang?->foto_path, $pulang?->lampiran_path] as $berkas) {
+            $this->media->hapus($berkas, MediaService::DISK_PRIVAT);
+        }
 
-        return $absensi->load('pengoreksi');
+        return ['absensi' => $absensi->load('pengoreksi'), 'pulang_dihapus' => $pulang !== null];
+    }
+
+    private function hapusAbsenPulang(Absensi $masuk, User $pelaku): ?Absensi
+    {
+        $pulang = Absensi::query()->where('user_id', $masuk->user_id)->where('jenis', JenisAbsensi::Pulang)
+            ->whereDate('tanggal', $masuk->tanggal->toDateString())->lockForUpdate()->first();
+
+        if ($pulang === null) {
+            return null;
+        }
+
+        $pulang->delete();
+        activity('absensi')->performedOn($pulang)->causedBy($pelaku)->event('pulang_dihapus')
+            ->withProperties(['user_id' => $pulang->user_id, 'tanggal' => $pulang->tanggal->toDateString(), 'waktu' => $pulang->waktu?->format('H:i')])
+            ->log("Menghapus absen pulang {$masuk->loadMissing('user')->user->name} {$pulang->tanggal->toDateString()} karena absen masuknya dikoreksi menjadi {$masuk->status?->label()}");
+
+        return $pulang;
     }
 
     /**
@@ -168,6 +198,10 @@ class AbsensiService
 
         try {
             return $this->denganLampiran($lampiran, function (?string $path) use ($peserta, $tanggal, $jenis, $status, $catatan, $pelaku): Absensi {
+                if ($jenis === JenisAbsensi::Pulang) {
+                    $this->pastikanMasihPerluPulang($peserta->id, $tanggal->toDateString());
+                }
+
                 $absensi = Absensi::query()->create([
                     'user_id' => $peserta->id,
                     'tanggal' => $tanggal->toDateString(),
@@ -309,7 +343,13 @@ class AbsensiService
         $path = $this->media->simpanGambar($foto, MediaService::DISK_PRIVAT, self::FOLDER_FOTO);
 
         try {
-            return Absensi::query()->create([...$isi, 'foto_path' => $path])->load('pengoreksi');
+            return DB::transaction(function () use ($jenis, $isi, $path): Absensi {
+                if ($jenis === JenisAbsensi::Pulang) {
+                    $this->pastikanMasihPerluPulang($isi['user_id'], $isi['tanggal']);
+                }
+
+                return Absensi::query()->create([...$isi, 'foto_path' => $path])->load('pengoreksi');
+            });
         } catch (Throwable $e) {
             $this->media->hapus($path, MediaService::DISK_PRIVAT);
 
@@ -317,6 +357,22 @@ class AbsensiService
             throw $e instanceof UniqueConstraintViolationException
                 ? new BusinessRuleException("Anda sudah absen {$jenis->value} hari ini.")
                 : $e;
+        }
+    }
+
+    /**
+     * Dipanggil di transaksi yang menyimpan absen pulang. Absen masuknya dikunci karena bisa dikoreksi menjadi tidak
+     * datang sejak pemeriksaan pertama, dan `koreksi()` tidak menemukan absen pulang yang belum tersimpan.
+     *
+     * @throws BusinessRuleException
+     */
+    public function pastikanMasihPerluPulang(int $userId, string $tanggal): void
+    {
+        $masuk = Absensi::query()->where('user_id', $userId)->where('jenis', JenisAbsensi::Masuk)
+            ->whereDate('tanggal', $tanggal)->lockForUpdate()->first();
+
+        if ($masuk?->status?->perluAbsenPulang() !== true) {
+            throw new BusinessRuleException('Absen masuk di tanggal ini baru saja dikoreksi, jadi absen pulangnya tidak disimpan. Muat ulang halaman untuk melihat statusnya.');
         }
     }
 

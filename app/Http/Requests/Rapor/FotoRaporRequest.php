@@ -21,7 +21,7 @@ class FotoRaporRequest extends FormRequest
 
     public function foto(): UploadedFile
     {
-        $file = $this->file('foto');
+        $file = $this->validated('foto');
 
         return $file instanceof UploadedFile ? $file : throw new LogicException('Foto sudah divalidasi wajib ada.');
     }

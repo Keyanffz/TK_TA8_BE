@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\Role;
-use App\Enums\StatusKelasMurid;
 use App\Enums\Tingkat;
 use Carbon\CarbonInterface;
 use Database\Factories\KelasFactory;
@@ -71,6 +70,18 @@ class Kelas extends Model
     }
 
     /**
+     * Kelas yang diikuti anak wali ini (`KelasMurid::masihBersekolah()`).
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeDiikutiAnak(Builder $query, User $wali): void
+    {
+        $query->whereHas('kelasMurid', fn (Builder $penempatan) => $penempatan
+            ->masihBersekolah()
+            ->whereHas('murid', fn (Builder $murid) => $murid->visibleTo($wali)));
+    }
+
+    /**
      * Kelas untuk fitur khusus pengampu (absensi murid, ekspor rapor kelas): Kepala Sekolah kelas mana pun, guru hanya
      * kelas yang ia ampu di tahun ajaran aktif. Izin modul tidak membuka kelas lain; kelas di luar jangkauan → 404.
      *
@@ -133,13 +144,14 @@ class Kelas extends Model
     }
 
     /**
-     * Murid yang penempatannya masih berjalan; dipakai untuk jumlah murid dan batas kapasitas.
+     * Murid yang penempatannya sedang dijalani (`KelasMurid::berjalan()`); dipakai untuk jumlah murid, batas kapasitas, dan
+     * absensi.
      *
      * @return BelongsToMany<Murid, $this, KelasMurid>
      */
     public function muridAktif(): BelongsToMany
     {
-        return $this->murid()->wherePivot('status', StatusKelasMurid::Aktif);
+        return $this->murid()->whereIn('kelas_murid.id', KelasMurid::query()->berjalan()->select('kelas_murid.id'));
     }
 
     /**

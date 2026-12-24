@@ -21,7 +21,7 @@ class UnggahGambarPengaturanRequest extends FormRequest
 
     public function gambar(): UploadedFile
     {
-        $file = $this->file('gambar');
+        $file = $this->validated('gambar');
 
         return $file instanceof UploadedFile ? $file : throw new LogicException('Gambar sudah divalidasi wajib ada.');
     }

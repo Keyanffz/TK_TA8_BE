@@ -31,11 +31,13 @@ class Keringanan extends Model
     }
 
     /**
+     * Termasuk murid yang sudah dihapus, supaya riwayat keringanannya tetap bisa ditampilkan dan dicatat.
+     *
      * @return BelongsTo<Murid, $this>
      */
     public function murid(): BelongsTo
     {
-        return $this->belongsTo(Murid::class);
+        return $this->belongsTo(Murid::class)->withTrashed();
     }
 
     /**

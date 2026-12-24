@@ -19,9 +19,12 @@ class OrangTuaService
      * menghapus baris peran itu.
      *
      * @param  array<string, mixed>  $data  hasil validasi `FormulirMurid::aturanOrangTua()`
+     * @return list<string> peran yang isiannya berubah
      */
-    public function simpan(Murid|Pendaftaran $pemilik, array $data): void
+    public function simpan(Murid|Pendaftaran $pemilik, array $data): array
     {
+        $diubah = [];
+
         foreach (FormulirMurid::PERAN as $peran) {
             if (! array_key_exists($peran, $data)) {
                 continue;
@@ -30,13 +33,20 @@ class OrangTuaService
             $isian = $this->bersihkan($peran, is_array($data[$peran]) ? $data[$peran] : []);
 
             if ($isian === null) {
-                $pemilik->orangTua()->where('peran', $peran)->delete();
+                $berubah = $pemilik->orangTua()->where('peran', $peran)->delete() > 0;
             } else {
-                $pemilik->orangTua()->updateOrCreate(['peran' => $peran], $isian);
+                $orang = $pemilik->orangTua()->updateOrCreate(['peran' => $peran], $isian);
+                $berubah = $orang->wasRecentlyCreated || $orang->wasChanged();
+            }
+
+            if ($berubah) {
+                $diubah[] = $peran;
             }
         }
 
         $pemilik->unsetRelation('orangTua');
+
+        return $diubah;
     }
 
     /**

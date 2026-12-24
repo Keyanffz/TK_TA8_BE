@@ -125,5 +125,5 @@ it('membolehkan izin kelola laporan absensi mengoreksi peserta lain tetapi tidak
 
     expect($milikDwi->fresh()?->status)->toBe(StatusAbsensi::Hadir)
         ->and($milikSendiri->fresh()?->status)->toBe(StatusAbsensi::TidakHadir);
-    Notification::assertSentTo($this->buDwi->user, AbsensiDikoreksiNotification::class, fn (AbsensiDikoreksiNotification $notifikasi) => $notifikasi->toDatabase($this->buDwi->user)['judul'] === "Absensi dikoreksi {$guru->name}");
+    Notification::assertSentTo($this->buDwi->user, AbsensiDikoreksiNotification::class, fn (AbsensiDikoreksiNotification $notifikasi) => $notifikasi->toDatabase($this->buDwi->user)['judul'] === "Absensi dikoreksi {$guru->name} (guru)");
 });

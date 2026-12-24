@@ -1,9 +1,11 @@
 <?php
 
 use App\Enums\StatusAbsensi;
+use App\Exceptions\BusinessRuleException;
 use App\Models\Absensi;
 use App\Models\AksesAbsenSusulan;
 use App\Models\User;
+use App\Services\AbsenSusulanService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -250,3 +252,11 @@ it('menandai tanggal yang bisa diberi akses susulan di absensi harian', function
     'Minggu' => ['2026-10-04', false],
     'Jumat' => ['2026-10-02', false],
 ]);
+
+it('menolak mencabut akses yang baru dipakai walau layar Kepala Sekolah masih menampilkannya belum dipakai', function () {
+    $dilihat = AksesAbsenSusulan::query()->findOrFail(beriAkses($this->kepsek, $this->rina)->json('data.id'));
+    absenSusulan($this->rina, $dilihat->id)->assertCreated();
+
+    expect(fn () => app(AbsenSusulanService::class)->cabut($dilihat, $this->kepsek))->toThrow(BusinessRuleException::class);
+    expect($dilihat->fresh())->not->toBeNull();
+});

@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\StatusAbsensiMurid;
-use App\Enums\StatusKelasMurid;
 use App\Exceptions\BusinessRuleException;
 use App\Models\AbsensiMurid;
 use App\Models\Kelas;
@@ -45,8 +44,9 @@ class AbsensiMuridService
     }
 
     /**
-     * Murid berpenempatan aktif di kelas itu, ditambah murid yang sudah punya absensi di kelas itu pada tanggal
-     * tersebut (misalnya yang kemudian pindah), urut nama.
+     * Murid yang sedang belajar di kelas itu, ditambah murid yang sudah punya absensi di kelas itu pada tanggal
+     * tersebut (misalnya yang kemudian pindah), urut nama. Murid yang absensinya di tanggal itu dicatat kelas lain (masuk
+     * kelas ini sesudahnya) tidak ikut.
      *
      * @return array{tanggal: string, bisa_dicatat: bool, alasan: string|null, murid: list<array{murid: array{id: int, nis: string|null, nama_lengkap: string}, status: StatusAbsensiMurid|null, keterangan: string|null}>}
      */
@@ -59,7 +59,7 @@ class AbsensiMuridService
             'tanggal' => $tanggal->toDateString(),
             'bisa_dicatat' => $alasan === null,
             'alasan' => $alasan,
-            'murid' => $this->murid($kelas, $tercatat->keys()->all())->map(fn (Murid $murid): array => [
+            'murid' => $this->murid($kelas, $tercatat->keys()->all())->except($this->dicatatKelasLain($kelas, $tanggal))->map(fn (Murid $murid): array => [
                 'murid' => $this->ringkasan($murid),
                 'status' => $tercatat->get($murid->id)?->status,
                 'keterangan' => $tercatat->get($murid->id)?->keterangan,
@@ -69,7 +69,7 @@ class AbsensiMuridService
 
     /**
      * Menyimpan absensi satu kelas untuk satu tanggal dalam satu transaksi. Semua murid aktif kelas itu wajib ada,
-     * dan tidak boleh ada murid lain.
+     * dan tidak boleh ada murid lain. Absensi yang di tanggal itu sudah dicatat kelas lain tidak ditimpa.
      *
      * @param  list<array{murid_id: int, status: StatusAbsensiMurid, keterangan: string|null}>  $absensi
      *
@@ -85,7 +85,8 @@ class AbsensiMuridService
         $dikirim = array_column($absensi, 'murid_id');
         $aktif = $kelas->muridAktif()->pluck('murid.id')->all();
         $lain = array_diff($dikirim, $aktif);
-        $kurang = array_diff($aktif, $dikirim);
+        $kelasLain = $this->dicatatKelasLain($kelas, $tanggal);
+        $kurang = array_diff($aktif, $dikirim, $kelasLain);
         if ($lain !== []) {
             throw new BusinessRuleException('Ada murid yang tidak berpenempatan aktif di kelas ini. Muat ulang daftar murid, lalu simpan lagi.');
         }
@@ -94,7 +95,7 @@ class AbsensiMuridService
         }
 
         try {
-            $this->simpanBaris($kelas, $tanggal, $absensi, $dikirim, $pencatat);
+            $this->simpanBaris($kelas, $tanggal, array_values(array_filter($absensi, fn (array $baris): bool => ! in_array($baris['murid_id'], $kelasLain, true))), $pencatat);
         } catch (UniqueConstraintViolationException) {
             // Wali kelas dan guru pendamping menyimpan tanggal yang sama bersamaan.
             throw new BusinessRuleException('Absensi tanggal ini baru saja disimpan guru lain. Muat ulang daftar murid, lalu simpan lagi.');
@@ -102,15 +103,22 @@ class AbsensiMuridService
     }
 
     /**
-     * @param  list<array{murid_id: int, status: StatusAbsensiMurid, keterangan: string|null}>  $absensi
-     * @param  list<int>  $dikirim
+     * @return list<int> murid yang absensinya di tanggal itu sudah dicatat kelas lain
      */
-    private function simpanBaris(Kelas $kelas, Carbon $tanggal, array $absensi, array $dikirim, User $pencatat): void
+    private function dicatatKelasLain(Kelas $kelas, Carbon $tanggal): array
     {
-        DB::transaction(function () use ($kelas, $tanggal, $absensi, $dikirim, $pencatat): void {
+        return AbsensiMurid::query()->where('kelas_id', '!=', $kelas->id)->whereDate('tanggal', $tanggal->toDateString())->pluck('murid_id')->all();
+    }
+
+    /**
+     * @param  list<array{murid_id: int, status: StatusAbsensiMurid, keterangan: string|null}>  $absensi
+     */
+    private function simpanBaris(Kelas $kelas, Carbon $tanggal, array $absensi, User $pencatat): void
+    {
+        DB::transaction(function () use ($kelas, $tanggal, $absensi, $pencatat): void {
             // Dicari dengan whereDate, bukan updateOrCreate: kolom date bercast tersimpan dengan jam di SQLite, jadi
             // pencocokan string tanggal biasa tidak menemukan baris yang sudah ada.
-            $ada = AbsensiMurid::query()->whereIn('murid_id', $dikirim)->whereDate('tanggal', $tanggal->toDateString())->lockForUpdate()->get()->keyBy('murid_id');
+            $ada = AbsensiMurid::query()->where('kelas_id', $kelas->id)->whereIn('murid_id', array_column($absensi, 'murid_id'))->whereDate('tanggal', $tanggal->toDateString())->lockForUpdate()->get()->keyBy('murid_id');
 
             foreach ($absensi as $baris) {
                 $isi = ['kelas_id' => $kelas->id, 'status' => $baris['status'], 'keterangan' => $baris['keterangan'], 'dicatat_oleh' => $pencatat->id];
@@ -193,7 +201,7 @@ class AbsensiMuridService
     {
         return Murid::query()
             ->where(fn (Builder $murid) => $murid
-                ->whereHas('kelasMurid', fn (Builder $penempatan) => $penempatan->where('kelas_id', $kelas->id)->where('status', StatusKelasMurid::Aktif))
+                ->whereHas('kelasMurid', fn (Builder $penempatan) => $penempatan->berjalan()->where('kelas_id', $kelas->id))
                 ->orWhereIn('id', $tambahan))
             ->orderBy('nama_lengkap')
             ->get(['id', 'nis', 'nama_lengkap']);

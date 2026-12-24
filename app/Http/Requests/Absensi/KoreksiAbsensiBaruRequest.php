@@ -74,7 +74,7 @@ class KoreksiAbsensiBaruRequest extends FormRequest
 
     public function lampiran(): ?UploadedFile
     {
-        $file = $this->file('lampiran');
+        $file = $this->validated('lampiran');
 
         return $file instanceof UploadedFile ? $file : null;
     }

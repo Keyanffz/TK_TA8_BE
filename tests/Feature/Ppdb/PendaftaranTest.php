@@ -14,7 +14,9 @@ use App\Models\WaliMurid;
 use App\Notifications\PendaftaranBaruNotification;
 use App\Notifications\PendaftaranDiprosesNotification;
 use Database\Seeders\PengaturanSeeder;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -37,6 +39,9 @@ beforeEach(function () {
 
     $this->ibuSari = WaliMurid::factory()->create();
 });
+
+/** Sama untuk NIK murid dan NIK pendaftar lain, supaya orang luar tidak bisa membedakannya. */
+const PESAN_NIK_PENDAFTAR = 'Pendaftaran dengan NIK ini tidak bisa diproses secara online. Hubungi sekolah untuk memeriksa datanya.';
 
 function aturPpdb(array $nilai): void
 {
@@ -166,7 +171,7 @@ it('menolak anak dengan NIK yang punya pendaftaran selain ditolak, di tahun ajar
 
     $this->actingAs($this->ibuSari->user)->postJson('/api/v1/pendaftaran', dataPendaftaran())
         ->assertStatus(422)
-        ->assertJsonPath('message', 'Anak dengan NIK ini sudah punya pendaftaran PPDB yang sedang diproses atau sudah diterima.');
+        ->assertJsonPath('message', PESAN_NIK_PENDAFTAR);
 })->with([StatusPendaftaran::Diajukan, StatusPendaftaran::Diverifikasi, StatusPendaftaran::Diterima]);
 
 it('menolak anak yang NIK-nya sudah terdaftar sebagai murid', function () {
@@ -174,7 +179,7 @@ it('menolak anak yang NIK-nya sudah terdaftar sebagai murid', function () {
 
     $this->actingAs($this->ibuSari->user)->postJson('/api/v1/pendaftaran', dataPendaftaran())
         ->assertStatus(422)
-        ->assertJsonPath('message', 'Anak dengan NIK ini sudah terdaftar sebagai murid. Wali yang sudah punya akun bisa menambahkannya lewat menu Tambah Anak; kalau belum, minta kartu akun ke sekolah.');
+        ->assertJsonPath('message', PESAN_NIK_PENDAFTAR);
 });
 
 it('membolehkan pendaftar yang pernah ditolak mendaftar ulang', function () {
@@ -343,7 +348,7 @@ it('menerapkan aturan jadwal, kuota, dan NIK dobel pada pendaftaran tanpa login'
     $this->postJson('/api/v1/public/pendaftaran', dataPendaftaran())
         ->assertStatus(422)
         ->assertJsonPath('code', 'BUSINESS_RULE')
-        ->assertJsonPath('message', 'Anak dengan NIK ini sudah punya pendaftaran PPDB yang sedang diproses atau sudah diterima.');
+        ->assertJsonPath('message', PESAN_NIK_PENDAFTAR);
 
     aturPpdb(['ppdb.dibuka' => false]);
     $this->postJson('/api/v1/public/pendaftaran', dataPendaftaran(['nik' => '3374015402230002']))
@@ -562,4 +567,148 @@ it('menolak mundur setelah diterima kalau murid sudah punya tagihan', function (
         ->assertStatus(422)
         ->assertJsonPath('message', 'Nadia Putri Rahma sudah punya tagihan, rapor, atau absensi, jadi dianggap sudah mulai sekolah. Ubah status muridnya menjadi Keluar.');
     expect($pendaftaran->fresh()?->status)->toBe(StatusPendaftaran::Diterima);
+});
+
+it('tidak menghitung formulir yang isiannya salah ke jatah pendaftaran, tetapi tetap membatasi pengirimannya', function () {
+    $this->freezeTime();
+
+    foreach (range(1, 9) as $_) {
+        $this->postJson('/api/v1/public/pendaftaran', [])->assertStatus(422)->assertJsonPath('code', 'VALIDATION_ERROR');
+    }
+
+    $this->postJson('/api/v1/public/pendaftaran', dataPendaftaran())->assertCreated();
+    $this->postJson('/api/v1/public/pendaftaran', [])->assertTooManyRequests();
+});
+
+it('menghitung NIK yang ditolak ke jatah pendaftaran supaya tidak bisa dipakai menebak NIK', function () {
+    Murid::factory()->create(['nik' => '3374015402230001']);
+
+    foreach (range(1, 3) as $_) {
+        $this->postJson('/api/v1/public/pendaftaran', dataPendaftaran())->assertStatus(422)->assertJsonPath('message', PESAN_NIK_PENDAFTAR);
+    }
+
+    $this->postJson('/api/v1/public/pendaftaran', dataPendaftaran())->assertTooManyRequests();
+});
+
+it('membatasi satu akun wali 3 pendaftaran berjalan per tahun ajaran', function () {
+    aturPpdb(['ppdb.kuota' => 10]);
+    $lama = Pendaftaran::factory()->for($this->tujuan)->count(3)->create(['wali_murid_id' => $this->ibuSari->id, 'status' => StatusPendaftaran::Diajukan]);
+
+    $this->actingAs($this->ibuSari->user)->postJson('/api/v1/pendaftaran', dataPendaftaran())
+        ->assertStatus(422)
+        ->assertJsonPath('code', 'BUSINESS_RULE')
+        ->assertJsonPath('message', 'Satu akun bisa mendaftarkan paling banyak 3 anak untuk tahun ajaran 2027/2028. Hubungi sekolah kalau ada anak lain yang ingin didaftarkan.');
+
+    $lama->first()?->update(['status' => StatusPendaftaran::Ditolak]);
+    $this->postJson('/api/v1/pendaftaran', dataPendaftaran())->assertCreated();
+});
+
+it('membatasi pendaftaran wali yang login 3 kali per jam per akun', function () {
+    aturPpdb(['ppdb.kuota' => 10]);
+
+    foreach (range(1, 3) as $ke) {
+        daftarPpdb($this, $this->ibuSari, ['nik' => "337401540223000{$ke}"])->update(['status' => StatusPendaftaran::Ditolak]);
+    }
+
+    $this->postJson('/api/v1/pendaftaran', dataPendaftaran(['nik' => '3374015402230004']))->assertTooManyRequests();
+    daftarPpdb($this, WaliMurid::factory()->create(), ['nik' => '3374015402230004']);
+});
+
+it('menolak pendaftaran kedua dengan NIK sama yang masuk setelah pemeriksaan pertama', function () {
+    aturPpdb(['ppdb.kuota' => 10]);
+    $sudah = false;
+    Event::listen(TransactionBeginning::class, function () use (&$sudah): void {
+        if (! $sudah) {
+            $sudah = true;
+            Pendaftaran::factory()->publik()->for($this->tujuan)->create(['nik' => '3374015402230001', 'kode' => 'PPDB-2027-0009']);
+        }
+    });
+
+    $this->postJson('/api/v1/public/pendaftaran', dataPendaftaran())->assertStatus(422)->assertJsonPath('message', PESAN_NIK_PENDAFTAR);
+    expect(Pendaftaran::query()->where('kode', '!=', 'PPDB-2027-0009')->count())->toBe(0);
+});
+
+it('menolak menerima pendaftar yang NIK-nya sudah dipakai murid lain dengan pesan yang menyebut muridnya', function () {
+    $pendaftaran = Pendaftaran::factory()->publik()->for($this->tujuan)->create(['nik' => '3374015402230001', 'status' => StatusPendaftaran::Diverifikasi]);
+    Murid::factory()->create(['nik' => '3374015402230001', 'nama_lengkap' => 'Nadia Putri Rahma']);
+
+    $this->actingAs($this->kepsek)->postJson("/api/v1/pendaftaran/{$pendaftaran->id}/terima", [])
+        ->assertStatus(422)
+        ->assertJsonPath('code', 'BUSINESS_RULE')
+        ->assertJsonPath('message', 'NIK pendaftar ini sudah dipakai murid Nadia Putri Rahma. Periksa data keduanya; tolak pendaftaran ini kalau anaknya sama.');
+    expect($pendaftaran->fresh()?->status)->toBe(StatusPendaftaran::Diverifikasi);
+});
+
+it('tidak menampilkan alasan mengundurkan diri di cek status publik', function () {
+    $pendaftaran = daftarPpdbPublik($this);
+    $this->actingAs($this->kepsek)->postJson("/api/v1/pendaftaran/{$pendaftaran->id}/mengundurkan-diri", ['alasan' => 'Orang tua kesulitan biaya.'])->assertOk();
+    app('auth')->forgetGuards();
+
+    $this->getJson("/api/v1/public/pendaftaran/status?kode={$pendaftaran->kode}&tanggal_lahir=2023-02-14")
+        ->assertOk()
+        ->assertJsonPath('data.status', 'mengundurkan_diri')
+        ->assertJsonPath('data.catatan', null);
+});
+
+it('membatasi 20 cek status gagal per hari untuk satu kode dari IP mana pun, kecuali IP pendaftarnya', function () {
+    $this->freezeTime();
+    $pendaftaran = $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])->postJson('/api/v1/public/pendaftaran', dataPendaftaran())->assertCreated()->json('data.kode');
+    $cek = fn (string $ip, string $tanggal, ?string $kode = null) => $this->withServerVariables(['REMOTE_ADDR' => $ip])
+        ->getJson('/api/v1/public/pendaftaran/status?'.http_build_query(['kode' => $kode ?? $pendaftaran, 'tanggal_lahir' => $tanggal]));
+
+    foreach (range(1, 20) as $ke) {
+        $cek("203.0.113.{$ke}", sprintf('2023-01-%02d', $ke))->assertNotFound();
+    }
+
+    $cek('203.0.113.99', '2023-02-14')->assertTooManyRequests();
+    $cek('203.0.113.99', '2023-02-14', 'ＰＰＤＢ-2027-0001')->assertNotFound();
+    $cek('198.51.100.7', '2023-02-14')->assertOk();
+});
+
+it('menghitung tebakan per kode dari query walau isi JSON memuat kode lain', function () {
+    $this->freezeTime();
+    $kode = daftarPpdbPublik($this)->kode;
+    $cek = fn (int $ke, string $tanggal) => $this->withServerVariables(['REMOTE_ADDR' => "203.0.113.{$ke}"])
+        ->json('GET', "/api/v1/public/pendaftaran/status?kode={$kode}&tanggal_lahir={$tanggal}", ['kode' => "PPDB-2027-9{$ke}"]);
+
+    foreach (range(1, 20) as $ke) {
+        $cek($ke, sprintf('2023-01-%02d', $ke))->assertNotFound();
+    }
+
+    $cek(99, '2023-02-14')->assertTooManyRequests();
+});
+
+it('membatasi 50 cek status gagal per hari per IP walau kodenya berganti', function () {
+    $cek = fn (int $ke) => $this->getJson(sprintf('/api/v1/public/pendaftaran/status?kode=PPDB-2027-%04d&tanggal_lahir=2023-02-14', $ke));
+
+    foreach (range(1, 50) as $ke) {
+        if ($ke % 10 === 1) {
+            $this->travel(2)->minutes();
+        }
+        $cek($ke)->assertNotFound();
+    }
+
+    $this->travel(2)->minutes();
+    $cek(51)->assertTooManyRequests();
+});
+
+it('tidak menampilkan alasan mengundurkan diri ke wali pendaftar, hanya ke Kepala Sekolah', function () {
+    $pendaftaran = Pendaftaran::factory()->create(['wali_murid_id' => WaliMurid::factory(), 'status' => StatusPendaftaran::MengundurkanDiri, 'catatan' => 'Orang tua kesulitan biaya.']);
+    $url = "/api/v1/pendaftaran/{$pendaftaran->id}";
+
+    $this->actingAs($pendaftaran->waliMurid->user)->getJson($url)->assertOk()->assertJsonPath('data.catatan', null);
+    $this->actingAs($this->kepsek)->getJson($url)->assertOk()->assertJsonPath('data.catatan', 'Orang tua kesulitan biaya.');
+});
+
+it('membatasi 10 pendaftaran tanpa login per hari per IP', function () {
+    aturPpdb(['ppdb.kuota' => 20]);
+    foreach (range(1, 10) as $ke) {
+        if ($ke % 3 === 1) {
+            $this->travel(61)->minutes();
+        }
+        $this->postJson('/api/v1/public/pendaftaran', [...dataPendaftaran(), 'nik' => sprintf('33740154022300%02d', $ke)])->assertCreated();
+    }
+
+    $this->travel(61)->minutes();
+    $this->postJson('/api/v1/public/pendaftaran', [...dataPendaftaran(), 'nik' => '3374015402230099'])->assertTooManyRequests();
 });

@@ -83,7 +83,7 @@ final class KelengkapanFormulir
      */
     public static function masalahKontakUtama(array $anak, array $orangTua): array
     {
-        $kontak = Hubungan::tryFrom((string) FormulirMurid::polos($anak['kontak_utama'] ?? null));
+        $kontak = Hubungan::tryFrom(self::kode($anak['kontak_utama'] ?? null));
 
         if ($kontak === null) {
             return [];
@@ -197,7 +197,7 @@ final class KelengkapanFormulir
      */
     private static function statusYatimPiatu(array $anak): ?StatusYatimPiatu
     {
-        return StatusYatimPiatu::tryFrom((string) FormulirMurid::polos($anak['status_yatim_piatu'] ?? null));
+        return StatusYatimPiatu::tryFrom(self::kode($anak['status_yatim_piatu'] ?? null));
     }
 
     /**
@@ -212,6 +212,17 @@ final class KelengkapanFormulir
         }
 
         return false;
+    }
+
+    /**
+     * Isian request diperiksa di sini walau formatnya belum tentu sah, jadi nilai selain teks dianggap kosong; galat
+     * formatnya sudah dilaporkan aturan per field.
+     */
+    private static function kode(mixed $nilai): string
+    {
+        $polos = FormulirMurid::polos($nilai);
+
+        return is_string($polos) ? $polos : '';
     }
 
     private static function kosong(mixed $nilai): bool

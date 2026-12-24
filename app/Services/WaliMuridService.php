@@ -18,13 +18,16 @@ use Illuminate\Validation\ValidationException;
 
 class WaliMuridService
 {
+    /** Satu pesan untuk NIS dan tanggal lahir, supaya percobaan tidak bisa memastikan NIS mana yang terdaftar. */
+    public const PESAN_NIS_TIDAK_COCOK = 'NIS atau tanggal lahir anak tidak cocok, atau akun walinya sudah diatur sekolah. Periksa kembali NIS di kartu akun, atau minta Kepala Sekolah menautkan akun Anda.';
+
     /**
-     * Akun wali untuk murid yang belum tertaut ke wali mana pun (murid baru, pendaftar PPDB tanpa login, atau murid
-     * aktif hasil import): username NIS murid, password awal tanggal lahir anak (DDMMYYYY) yang wajib diganti saat
+     * Akun wali untuk murid aktif yang belum tertaut ke wali mana pun, dibuat saat Kepala Sekolah mengisi NIS-nya
+     * (`NisMuridService::isi()`): username NIS murid, password awal tanggal lahir anak (DDMMYYYY) yang wajib diganti saat
      * login pertama, dan nama kontak utama dari formulir (atau "Wali <nama panggilan>" kalau kosong) sampai wali
      * melengkapi profilnya. Wali ini menjadi kontak utama murid.
-     * Import mengirim hash password awal yang sudah dibuat di luar transaksi (`$hashPasswordAwal`), karena hashing
-     * ratusan password memakan waktu.
+     * Pengisian NIS massal mengirim hash password awal yang sudah dibuat di luar transaksi (`$hashPasswordAwal`), karena
+     * hashing ratusan password memakan waktu.
      */
     public function buatAkunOtomatis(Murid $murid, Hubungan $hubungan, ?string $noHp, ?string $nama, User $pelaku, ?string $hashPasswordAwal = null): WaliMurid
     {
@@ -51,9 +54,10 @@ class WaliMuridService
 
     /**
      * Wali yang sudah login menautkan kakak/adik ke akunnya dengan NIS dan tanggal lahir anak. Batas percobaan
-     * diatur rate limiter `tambah-anak` di route. Akun otomatis anak itu yang belum pernah dipakai dinonaktifkan;
-     * kalau sudah dipakai, anak tertaut ke kedua akun. Wali ini menjadi kontak utama kalau anak tidak punya wali
-     * lain.
+     * diatur rate limiter `tambah-anak` di route. NIS dan tanggal lahir bukan rahasia (teman sekelas bisa tahu), jadi
+     * cara ini hanya berlaku selama anak itu belum pernah punya akun wali yang dipakai dan tautannya belum diatur Kepala
+     * Sekolah (`tautan_wali_dikunci`). Akun otomatisnya yang belum pernah dipakai dinonaktifkan. Wali ini menjadi kontak
+     * utama kalau anak tidak punya wali lain.
      *
      * @throws BusinessRuleException
      */
@@ -61,25 +65,17 @@ class WaliMuridService
     {
         $murid = Murid::query()->where('nis', $nis)->first();
 
-        // Satu pesan untuk NIS dan tanggal lahir, supaya percobaan tidak bisa memastikan NIS mana yang terdaftar.
-        if ($murid === null || ! $murid->tanggal_lahir->isSameDay($tanggalLahir)) {
-            throw ValidationException::withMessages(['nis' => ['NIS atau tanggal lahir anak tidak cocok. Periksa kembali NIS di kartu akun dari sekolah.']]);
-        }
-        if ($murid->status !== StatusMurid::Aktif) {
-            throw new BusinessRuleException("{$murid->nama_panggilan} tidak lagi berstatus aktif di sekolah sehingga tidak bisa ditambahkan. Hubungi pihak sekolah.");
-        }
-        if ($murid->waliMurid()->whereKey($wali->id)->exists()) {
-            throw new BusinessRuleException("{$murid->nama_panggilan} sudah tertaut ke akun Anda.");
-        }
-        // NIS dan tanggal lahir bukan rahasia (teman sekelas bisa tahu). Setelah akun wali anak ini dipakai, tautan
-        // baru hanya lewat Kepala Sekolah supaya orang lain tidak bisa mengaku sebagai wali dan membuka data anak.
-        if ($murid->waliMurid()->whereHas('user', fn ($user) => $user->where('status', StatusAkun::Aktif)->where('wajib_ganti_password', false))->exists()) {
-            throw new BusinessRuleException("{$murid->nama_panggilan} sudah punya akun wali yang aktif. Minta Kepala Sekolah menautkan akun Anda ke anak ini.");
+        // Anak yang tautannya dikunci dijawab sama walau tanggal lahirnya benar, supaya balasannya tidak memastikan tanggal
+        // lahir itu. Password awal akun wali yang baru direset adalah tanggal lahir anak.
+        if ($murid === null || ! $murid->tanggal_lahir->isSameDay($tanggalLahir) || $this->terkunciUntuk($murid, $wali)) {
+            throw ValidationException::withMessages(['nis' => [self::PESAN_NIS_TIDAK_COCOK]]);
         }
 
         $waliLain = DB::transaction(function () use ($wali, $murid, $hubungan) {
-            Murid::query()->lockForUpdate()->findOrFail($murid->id);
+            $murid = Murid::query()->lockForUpdate()->findOrFail($murid->id);
+            $this->pastikanBisaDitambahkan($murid, $wali);
             $this->lepasAkunOtomatisBelumDipakai($murid, $wali->user);
+            $murid->kunciTautanWali();
             $waliLain = $murid->waliMurid()->with('user')->get();
 
             $murid->waliMurid()->attach($wali, ['hubungan' => $hubungan, 'is_kontak_utama' => $waliLain->isEmpty()]);
@@ -93,10 +89,42 @@ class WaliMuridService
 
         Notification::send(
             User::query()->kepalaSekolahAktif()->get()->merge($waliLain->pluck('user')),
-            new AnakTertautNotification($murid->id, $murid->nama_panggilan, $wali->user->name, $hubungan->label()),
+            new AnakTertautNotification($murid->id, $murid->nama_panggilan, $wali->user->name, (string) $wali->user->username, $hubungan->label()),
         );
 
         return $murid;
+    }
+
+    /**
+     * Harus dipanggil setelah baris murid dikunci.
+     *
+     * @throws BusinessRuleException
+     */
+    private function pastikanBisaDitambahkan(Murid $murid, WaliMurid $wali): void
+    {
+        if ($murid->status !== StatusMurid::Aktif) {
+            throw new BusinessRuleException("{$murid->nama_panggilan} tidak lagi berstatus aktif di sekolah sehingga tidak bisa ditambahkan. Hubungi pihak sekolah.");
+        }
+        if ($murid->waliMurid()->whereKey($wali->id)->exists()) {
+            throw new BusinessRuleException("{$murid->nama_panggilan} sudah tertaut ke akun Anda.");
+        }
+        if ($this->terkunciUntuk($murid, $wali)) {
+            throw new BusinessRuleException("Akun wali {$murid->nama_panggilan} diatur sekolah. Minta Kepala Sekolah menautkan akun Anda ke anak ini.");
+        }
+    }
+
+    private function terkunciUntuk(Murid $murid, WaliMurid $wali): bool
+    {
+        return ! $murid->waliMurid()->whereKey($wali->id)->exists()
+            && ($murid->tautan_wali_dikunci || $murid->waliMurid()->whereHas('user', fn ($user) => $user->where('wajib_ganti_password', false))->exists());
+    }
+
+    /**
+     * Akun wali ini sudah dipakai, jadi wali lain tidak bisa lagi menautkan diri ke anak-anaknya lewat tambah anak.
+     */
+    public function kunciTautanAnak(WaliMurid $wali): void
+    {
+        $wali->murid()->where('tautan_wali_dikunci', false)->get()->each(fn (Murid $anak) => $anak->kunciTautanWali());
     }
 
     /**
@@ -114,7 +142,9 @@ class WaliMuridService
 
         DB::transaction(function () use ($murid, $wali, $pelaku): void {
             $murid->waliMurid()->detach($wali->id);
-            $wali->user->update(['status' => StatusAkun::Nonaktif]);
+            // Tanpa password, login ke akun ini selalu dibalas sama; kalau tidak, balasan "akun nonaktif" membenarkan tebakan
+            // tanggal lahir anak.
+            $wali->user->update(['status' => StatusAkun::Nonaktif, 'password' => null]);
             $wali->user->tokens()->delete();
 
             activity('akun')->causedBy($pelaku)->performedOn($wali->user)->event('dinonaktifkan')
@@ -169,7 +199,16 @@ class WaliMuridService
             return null;
         }
 
-        $wali->user->forceFill(['password' => $murid->passwordAwalWali()])->save();
+        $disesuaikan = DB::transaction(function () use ($wali, $murid): bool {
+            // Wali bisa mengganti password-nya sendiri di saat yang sama; password baru itu tidak boleh tertimpa.
+            $akun = User::query()->lockForUpdate()->findOrFail($wali->user_id);
+
+            return $akun->wajib_ganti_password && $akun->forceFill(['password' => $murid->passwordAwalWali()])->save();
+        });
+
+        if (! $disesuaikan) {
+            return null;
+        }
 
         activity('akun')->causedBy($pelaku)->performedOn($wali->user)->event('password_disesuaikan')
             ->withProperties(['murid_id' => $murid->id])
@@ -197,6 +236,14 @@ class WaliMuridService
         }
 
         DB::transaction(function () use ($wali, $acuan): void {
+            // Wali bisa mengganti password awalnya sejak akun ini dimuat; tanpa memuat ulang, `wajib_ganti_password` tidak
+            // tertulis lagi dan password tanggal lahir berlaku tanpa kewajiban ganti.
+            $wali->setRelation('user', User::query()->lockForUpdate()->findOrFail($wali->user_id));
+
+            if (! $wali->user->wajib_ganti_password) {
+                $this->kunciTautanAnak($wali);
+            }
+
             $wali->user->forceFill(['password' => $acuan->passwordAwalWali(), 'wajib_ganti_password' => true])->save();
             $wali->user->tokens()->delete();
         });

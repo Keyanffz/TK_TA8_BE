@@ -36,7 +36,7 @@ class AbsensiDikoreksiNotification extends NotifikasiDatabase
         $this->bulan = $absensi->tanggal->format('Y-m');
         $this->status = $absensi->status?->label();
         $this->catatan = rtrim((string) $absensi->catatan_koreksi, '. ');
-        $this->pengoreksi = $pelaku->role === Role::SuperAdmin ? Role::SuperAdmin->label() : $pelaku->name;
+        $this->pengoreksi = $pelaku->role === Role::SuperAdmin ? Role::SuperAdmin->label() : "{$pelaku->name} (guru)";
     }
 
     protected function jenis(): JenisNotifikasi

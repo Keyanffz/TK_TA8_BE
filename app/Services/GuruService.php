@@ -29,7 +29,7 @@ class GuruService
      */
     public function buat(array $data, ?UploadedFile $foto): Guru
     {
-        $guru = DB::transaction(function () use ($data, $foto): Guru {
+        $guru = $this->media->denganGambar($foto, MediaService::DISK_PUBLIK, 'guru', fn (?string $fotoBaru): Guru => DB::transaction(function () use ($data, $fotoBaru): Guru {
             $user = User::query()->create([
                 ...Arr::only($data, self::KOLOM_AKUN),
                 'role' => Role::Guru,
@@ -38,9 +38,9 @@ class GuruService
 
             return $user->guru()->create([
                 ...Arr::only($data, self::KOLOM_PROFIL),
-                'foto_path' => $foto === null ? null : $this->media->simpanGambar($foto, MediaService::DISK_PUBLIK, 'guru'),
+                'foto_path' => $fotoBaru,
             ]);
-        });
+        }));
 
         return $guru->load(['user', 'izin']);
     }
@@ -50,11 +50,11 @@ class GuruService
      *
      * @param  array<string, mixed>  $data
      */
-    public function perbarui(Guru $guru, array $data, ?UploadedFile $foto): Guru
+    public function perbarui(Guru $guru, array $data, ?UploadedFile $foto, User $kepalaSekolah): Guru
     {
         $fotoLama = $guru->foto_path;
 
-        DB::transaction(function () use ($guru, $data, $foto): void {
+        $this->media->denganGambar($foto, MediaService::DISK_PUBLIK, 'guru', fn (?string $fotoBaru) => DB::transaction(function () use ($guru, $data, $fotoLama, $fotoBaru, $kepalaSekolah): void {
             $guru->user->fill(Arr::only($data, self::KOLOM_AKUN));
 
             // Akun Google yang terikat milik email lama; email baru harus bisa login dengan akun Google-nya sendiri.
@@ -62,17 +62,14 @@ class GuruService
             if ($guru->user->isDirty('email')) {
                 $guru->user->google_sub = null;
                 $guru->user->tokens()->delete();
+                activity('akun')->causedBy($kepalaSekolah)->performedOn($guru->user)->event('email_diubah')
+                    ->withProperties(['dari' => $guru->user->getOriginal('email'), 'ke' => $guru->user->email])
+                    ->log("Mengganti email akun {$guru->user->name}");
             }
 
             $guru->user->save();
-            $guru->fill(Arr::only($data, self::KOLOM_PROFIL));
-
-            if ($foto !== null) {
-                $guru->foto_path = $this->media->simpanGambar($foto, MediaService::DISK_PUBLIK, 'guru');
-            }
-
-            $guru->save();
-        });
+            $guru->fill([...Arr::only($data, self::KOLOM_PROFIL), 'foto_path' => $fotoBaru ?? $fotoLama])->save();
+        }));
 
         if ($foto !== null) {
             $this->media->hapus($fotoLama, MediaService::DISK_PUBLIK);

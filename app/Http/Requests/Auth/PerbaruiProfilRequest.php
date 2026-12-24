@@ -23,7 +23,7 @@ class PerbaruiProfilRequest extends FormRequest
 
     public function avatar(): ?UploadedFile
     {
-        $file = $this->file('avatar');
+        $file = $this->validated('avatar');
 
         return $file instanceof UploadedFile ? $file : null;
     }

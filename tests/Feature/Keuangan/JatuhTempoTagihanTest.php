@@ -10,7 +10,9 @@ use App\Models\Tagihan;
 use App\Models\WaliMurid;
 use App\Notifications\PengingatTagihanNotification;
 use App\Notifications\TagihanTerlambatNotification;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
 /**
@@ -89,3 +91,18 @@ it('menyebut sisa yang belum dibayar saat tagihan yang sudah dicicil lewat jatuh
     expect($this->agustus->fresh()?->status)->toBe(StatusTagihan::Terlambat);
     Notification::assertSentTo($this->ibu->user, TagihanTerlambatNotification::class, fn ($notifikasi, $channels, $penerima) => $notifikasi->toDatabase($penerima)['pesan'] === 'Tagihan SPP Agustus 2026 untuk Aisyah sebesar Rp 50.000 sudah lewat jatuh tempo 10 Agustus. Mohon segera dibayar.');
 });
+
+it('tidak menimpa tagihan yang dilunasi atau dibatalkan setelah daftar terlambat dibaca', function (StatusTagihan $status) {
+    $sudah = false;
+    DB::listen(function (QueryExecuted $query) use (&$sudah, $status): void {
+        if (! $sudah && str_contains($query->sql, 'murid_wali')) {
+            $sudah = true;
+            Tagihan::query()->whereKey($this->agustus->id)->update(['status' => $status]);
+        }
+    });
+
+    $this->artisan('tagihan:tandai-terlambat')->expectsOutputToContain('0 tagihan ditandai terlambat.')->assertSuccessful();
+
+    expect($sudah)->toBeTrue()->and($this->agustus->fresh()?->status)->toBe($status);
+    Notification::assertNothingSent();
+})->with(['lunas' => StatusTagihan::Lunas, 'dibatalkan' => StatusTagihan::Dibatalkan]);

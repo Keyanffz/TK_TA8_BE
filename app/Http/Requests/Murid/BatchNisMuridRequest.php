@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Murid;
 
+use App\Http\Requests\Concerns\MembatasiDaftarIsian;
 use App\Services\NisMuridService;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -13,6 +14,8 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class BatchNisMuridRequest extends FormRequest
 {
+    use MembatasiDaftarIsian;
+
     /**
      * @return array<string, mixed>
      */

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Murid;
 
 use App\Enums\JenisKelamin;
+use App\Http\Requests\Concerns\MembatasiDaftarIsian;
 use App\Http\Requests\Concerns\MemeriksaFormulirMurid;
 use App\Services\MediaService;
 use App\Support\FormulirMurid;
@@ -21,6 +22,7 @@ use Illuminate\Validation\Validator;
  */
 class SimpanMuridRequest extends FormRequest
 {
+    use MembatasiDaftarIsian;
     use MemeriksaFormulirMurid;
 
     /**
@@ -82,16 +84,19 @@ class SimpanMuridRequest extends FormRequest
     }
 
     /**
+     * `prohibited` meloloskan isian kosong, jadi `status` dan `tanggal_keluar` yang dikirim kosong dibuang di sini. Keduanya
+     * hanya berubah lewat `StatusMuridService`.
+     *
      * @return array<string, mixed>
      */
     public function dataMurid(): array
     {
-        return collect($this->validated())->except('foto')->all();
+        return collect($this->validated())->except(['foto', 'status', 'tanggal_keluar'])->all();
     }
 
     public function foto(): ?UploadedFile
     {
-        $file = $this->file('foto');
+        $file = $this->validated('foto');
 
         return $file instanceof UploadedFile ? $file : null;
     }

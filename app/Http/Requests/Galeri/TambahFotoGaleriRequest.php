@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Galeri;
 
+use App\Http\Requests\Concerns\MembatasiDaftarIsian;
 use App\Services\GaleriService;
 use App\Services\MediaService;
 use Illuminate\Foundation\Http\FormRequest;
@@ -9,6 +10,8 @@ use Illuminate\Http\UploadedFile;
 
 class TambahFotoGaleriRequest extends FormRequest
 {
+    use MembatasiDaftarIsian;
+
     /**
      * @return array<string, mixed>
      */
@@ -25,6 +28,6 @@ class TambahFotoGaleriRequest extends FormRequest
      */
     public function foto(): array
     {
-        return array_values(array_filter((array) $this->file('foto', []), fn (mixed $file): bool => $file instanceof UploadedFile));
+        return array_values(array_filter((array) $this->validated('foto', []), fn (mixed $file): bool => $file instanceof UploadedFile));
     }
 }

@@ -31,7 +31,8 @@ class KegiatanKelas extends Model
 
     /**
      * Kepala Sekolah: semua. Guru: kegiatan kelas yang diampu pada tahun ajaran aktif.
-     * Wali murid: kegiatan kelas yang pernah atau sedang diikuti anaknya.
+     * Wali murid: kegiatan kelas yang pernah atau sedang diikuti anaknya, selama anaknya tidak lulus atau keluar dari
+     * kelas itu; foto kegiatan memuat anak lain.
      *
      * @param  Builder<self>  $query
      */
@@ -40,7 +41,7 @@ class KegiatanKelas extends Model
         match ($user->role) {
             Role::SuperAdmin => null,
             Role::Guru => $query->whereHas('kelas', fn (Builder $kelas) => $kelas->diampuOleh($user)),
-            Role::WaliMurid => $query->whereHas('kelas.murid', fn (Builder $murid) => $murid->visibleTo($user)),
+            Role::WaliMurid => $query->whereHas('kelas', fn (Builder $kelas) => $kelas->diikutiAnak($user)),
         };
     }
 

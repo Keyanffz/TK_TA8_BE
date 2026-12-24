@@ -295,3 +295,27 @@ it('menolak jumlah bulan di luar 1 sampai 3', function (string $url, string $jum
     'ekspor empat' => ['/api/v1/absensi/rekap/export', '4'],
     'riwayat bukan angka' => ['/api/v1/absensi', 'dua'],
 ]);
+
+it('menghapus absen pulang dan fotonya saat absen masuk dikoreksi menjadi tidak datang', function (string $status) {
+    Storage::disk('local')->put('absensi/pulang.jpg', 'isi-foto');
+    $pulang = Absensi::query()->where('user_id', $this->nur->id)->where('jenis', 'pulang')->sole();
+    $pulang->update(['foto_path' => 'absensi/pulang.jpg']);
+
+    $this->actingAs($this->kepsek)->patchJson("/api/v1/absensi/{$this->masukKamis->id}/koreksi", ['status' => $status, 'catatan' => 'Surat dokter.'])
+        ->assertOk()
+        ->assertJsonPath('message', fn (string $pesan): bool => str_ends_with($pesan, 'Absen pulang tanggal itu dihapus.'));
+
+    expect($pulang->fresh())->toBeNull()
+        ->and($this->masukKamis->fresh()?->status->value)->toBe($status)
+        ->and(Storage::disk('local')->exists('absensi/pulang.jpg'))->toBeFalse()
+        ->and(Storage::disk('local')->exists('absensi/nur.jpg'))->toBeTrue()
+        ->and(Activity::query()->where('event', 'pulang_dihapus')->sole()->properties['waktu'])->toBe('12:10');
+})->with(['izin', 'sakit', 'tidak_hadir']);
+
+it('mempertahankan absen pulang saat absen masuk dikoreksi menjadi terlambat', function () {
+    $this->actingAs($this->kepsek)->patchJson("/api/v1/absensi/{$this->masukKamis->id}/koreksi", ['status' => 'terlambat', 'catatan' => 'Datang 07:30.'])
+        ->assertOk()
+        ->assertJsonPath('message', fn (string $pesan): bool => ! str_contains($pesan, 'pulang'));
+
+    expect(Absensi::query()->where('user_id', $this->nur->id)->where('jenis', 'pulang')->count())->toBe(1);
+});

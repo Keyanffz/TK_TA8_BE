@@ -1,14 +1,19 @@
 <?php
 
+use App\Enums\LevelIzin;
+use App\Enums\ModulIzin;
 use App\Enums\StatusMurid;
+use App\Models\AbsensiMurid;
 use App\Models\Kelas;
 use App\Models\Murid;
 use App\Models\Rapor;
 use App\Models\Tagihan;
 use App\Models\TahunAjaran;
 use App\Models\User;
+use App\Services\OrangTuaService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Activitylog\Models\Activity;
 
 beforeEach(function () {
     $this->kepsek = buatKepalaSekolah();
@@ -124,7 +129,7 @@ it('membebaskan NISN murid yang dihapus supaya bisa dipakai saat murid itu dimas
         ->assertJsonPath('data.nisn', '0221234567');
 });
 
-it('menolak menghapus murid yang sudah punya tagihan atau rapor', function (Closure $riwayat) {
+it('menolak menghapus murid yang sudah punya tagihan, rapor, atau absensi', function (Closure $riwayat) {
     $murid = Murid::factory()->create();
     $riwayat($murid);
 
@@ -136,6 +141,7 @@ it('menolak menghapus murid yang sudah punya tagihan atau rapor', function (Clos
 })->with([
     'tagihan' => [fn (Murid $murid) => Tagihan::factory()->for($murid)->create()],
     'rapor' => [fn (Murid $murid) => Rapor::factory()->for($murid)->create()],
+    'absensi' => [fn (Murid $murid) => AbsensiMurid::factory()->for($murid)->create()],
 ]);
 
 it('hanya Kepala Sekolah yang bisa menambah, mengubah, dan menghapus murid', function (Closure $akun) {
@@ -149,3 +155,45 @@ it('hanya Kepala Sekolah yang bisa menambah, mengubah, dan menghapus murid', fun
     'guru' => [fn () => buatGuru()->user],
     'wali murid' => [fn () => User::factory()->waliMurid()->create()],
 ]);
+
+it('mencatat penambahan, perubahan, dan penghapusan murid tanpa menyalin isi datanya', function () {
+    $guru = buatGuru();
+    $guru->izin()->create(['modul' => ModulIzin::DataMurid, 'level' => LevelIzin::Kelola]);
+    $id = $this->actingAs($guru->user)->postJson('/api/v1/murid', dataMurid())->assertCreated()->json('data.id');
+    $ubah = dataMurid(['alamat' => 'Jl. Pahlawan No. 8, Semarang', 'nik' => '3374015403220009', 'ayah' => ['nama' => 'Yusuf Maulana']]);
+    $this->putJson("/api/v1/murid/{$id}", $ubah)->assertOk();
+    $this->putJson("/api/v1/murid/{$id}", $ubah)->assertOk();
+    $this->deleteJson("/api/v1/murid/{$id}")->assertOk();
+
+    $log = Activity::query()->where('log_name', 'murid')->where('subject_id', $id)->orderBy('id')->get();
+    expect($log->pluck('event')->all())->toBe(['dibuat', 'diubah', 'dihapus'])
+        ->and($log->pluck('causer_id')->unique()->all())->toBe([$guru->user_id])
+        ->and($log[1]->properties['field'])->toEqualCanonicalizing(['alamat', 'nik', 'ayah'])
+        ->and($log->toJson())->not->toContain('3374015403220009')->not->toContain('Pahlawan')->not->toContain('Yusuf');
+});
+
+it('tidak mencatat log dan tidak meninggalkan foto kalau penyimpanan murid gagal', function (string $metode, string $url) {
+    Storage::fake('local');
+    $lama = Murid::factory()->create(['foto_path' => 'murid/lama.jpg']);
+    Storage::disk('local')->put('murid/lama.jpg', 'foto');
+    $this->mock(OrangTuaService::class)->shouldReceive('simpan')->andThrow(new RuntimeException('Penyimpanan gagal.'));
+
+    $this->actingAs($this->kepsek)->call($metode, str_replace('{id}', (string) $lama->id, $url), dataMurid(), [], ['foto' => UploadedFile::fake()->image('baru.jpg')], ['HTTP_ACCEPT' => 'application/json'])
+        ->assertStatus(500);
+
+    expect(Storage::disk('local')->allFiles())->toBe(['murid/lama.jpg'])
+        ->and(Activity::query()->where('log_name', 'murid')->count())->toBe(0);
+})->with(['tambah' => ['POST', '/api/v1/murid'], 'ubah' => ['PUT', '/api/v1/murid/{id}']]);
+
+it('tidak menghapus tanggal keluar atau status lewat isian kosong di ubah data murid', function () {
+    $murid = Murid::factory()->create(['status' => 'keluar', 'tanggal_keluar' => '2026-09-01']);
+    $isi = $murid->only(['nama_lengkap', 'nama_panggilan', 'tempat_lahir', 'agama', 'alamat']);
+
+    $this->actingAs(buatKepalaSekolah())->putJson("/api/v1/murid/{$murid->id}", [
+        ...$isi, 'jenis_kelamin' => $murid->jenis_kelamin->value, 'tanggal_lahir' => $murid->tanggal_lahir->toDateString(),
+        'tanggal_masuk' => $murid->tanggal_masuk->toDateString(), 'status' => '', 'tanggal_keluar' => '',
+    ])->assertOk();
+
+    expect($murid->fresh()?->tanggal_keluar?->toDateString())->toBe('2026-09-01')
+        ->and($murid->fresh()?->status->value)->toBe('keluar');
+});

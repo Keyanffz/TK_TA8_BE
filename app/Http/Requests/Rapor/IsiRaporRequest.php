@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Rapor;
 
+use App\Http\Requests\Concerns\MembatasiDaftarIsian;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -9,17 +10,22 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class IsiRaporRequest extends FormRequest
 {
+    use MembatasiDaftarIsian;
+
+    /** Jauh di atas jumlah elemen penilaian yang dipakai sekolah (bawaannya tiga). */
+    private const MAKSIMAL_ELEMEN = 50;
+
     /**
      * @return array<string, mixed>
      */
     public function rules(): array
     {
         return [
-            'tinggi_badan' => ['nullable', 'numeric', 'between:50,200', 'decimal:0,1'],
-            'berat_badan' => ['nullable', 'numeric', 'between:5,80', 'decimal:0,1'],
+            'tinggi_badan' => ['bail', 'nullable', 'numeric', 'between:50,200', 'decimal:0,1'],
+            'berat_badan' => ['bail', 'nullable', 'numeric', 'between:5,80', 'decimal:0,1'],
             'catatan_guru' => ['nullable', 'string', 'max:3000'],
-            'detail' => ['sometimes', 'array'],
-            'detail.*.elemen_penilaian_id' => ['required', 'integer', 'distinct'],
+            'detail' => ['sometimes', 'array', 'max:'.self::MAKSIMAL_ELEMEN],
+            'detail.*.elemen_penilaian_id' => ['bail', 'required', 'integer', 'distinct'],
             'detail.*.deskripsi' => ['nullable', 'string', 'max:3000'],
         ];
     }

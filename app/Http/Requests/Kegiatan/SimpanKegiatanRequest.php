@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Kegiatan;
 
 use App\Enums\Role;
+use App\Http\Requests\Concerns\MembatasiDaftarIsian;
 use App\Models\Kelas;
 use App\Models\User;
 use App\Services\KegiatanKelasService;
@@ -17,6 +18,8 @@ use Illuminate\Http\UploadedFile;
  */
 class SimpanKegiatanRequest extends FormRequest
 {
+    use MembatasiDaftarIsian;
+
     /**
      * @return array<string, mixed>
      */
@@ -46,7 +49,7 @@ class SimpanKegiatanRequest extends FormRequest
      */
     public function foto(): array
     {
-        return array_values(array_filter((array) $this->file('foto', []), fn (mixed $file): bool => $file instanceof UploadedFile));
+        return array_values(array_filter((array) $this->validated('foto', []), fn (mixed $file): bool => $file instanceof UploadedFile));
     }
 
     private function kelasDiampu(string $attribute, mixed $value, Closure $fail): void

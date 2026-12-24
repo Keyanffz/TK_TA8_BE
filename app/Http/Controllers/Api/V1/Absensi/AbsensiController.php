@@ -170,14 +170,16 @@ class AbsensiController extends Controller
 
     /**
      * Mengoreksi status absen masuk dengan catatan wajib dan lampiran opsional (foto atau PDF, multipart). Lampiran
-     * baru menggantikan lampiran lama. Pengoreksi dan waktunya tersimpan di absensi itu. Pemegang izin kelola laporan
+     * baru menggantikan lampiran lama. Pengoreksi dan waktunya tersimpan di absensi itu. Koreksi menjadi izin, sakit, atau
+     * tidak hadir menghapus absen pulang yang sudah tercatat di tanggal itu. Pemegang izin kelola laporan
      * absensi tidak bisa mengoreksi absensinya sendiri (422 `BUSINESS_RULE`).
      */
     public function koreksi(KoreksiAbsensiRequest $request, int $id, #[CurrentUser] User $user): JsonResponse
     {
-        $absensi = $this->absensiService->koreksi(Absensi::query()->findOrFail($id), $request->status(), $request->catatan(), $user, $request->lampiran());
+        $hasil = $this->absensiService->koreksi(Absensi::query()->findOrFail($id), $request->status(), $request->catatan(), $user, $request->lampiran());
+        $pesan = "Status absensi dikoreksi menjadi {$request->status()->label()}.";
 
-        return ApiResponse::success(new AbsensiResource($absensi), "Status absensi dikoreksi menjadi {$request->status()->label()}.");
+        return ApiResponse::success(new AbsensiResource($hasil['absensi']), $hasil['pulang_dihapus'] ? "{$pesan} Absen pulang tanggal itu dihapus." : $pesan);
     }
 
     /**

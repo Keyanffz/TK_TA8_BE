@@ -3,11 +3,11 @@
 namespace App\Services;
 
 use App\Enums\Role;
-use App\Enums\StatusKelasMurid;
 use App\Enums\StatusRapor;
 use App\Exceptions\BusinessRuleException;
 use App\Models\ElemenPenilaian;
 use App\Models\Kelas;
+use App\Models\KelasMurid;
 use App\Models\Murid;
 use App\Models\Rapor;
 use App\Models\RaporDetail;
@@ -119,12 +119,14 @@ class RaporService
     public function simpanFoto(Rapor $rapor, RaporDetail $detail, UploadedFile $foto): RaporDetail
     {
         $path = $this->media->simpanGambar($foto, MediaService::DISK_PRIVAT, self::FOLDER_FOTO);
-        $pathLama = $detail->foto_path;
 
         try {
-            DB::transaction(function () use ($rapor, $detail, $path): void {
+            $pathLama = DB::transaction(function () use ($rapor, $detail, $path): ?string {
                 $this->kunciYangBisaDiisi($rapor);
+                $pathLama = $detail->refresh()->foto_path;
                 $detail->update(['foto_path' => $path]);
+
+                return $pathLama;
             });
         } catch (Throwable $e) {
             $this->media->hapus($path, MediaService::DISK_PRIVAT);
@@ -262,7 +264,7 @@ class RaporService
     private function kelasAktif(Murid $murid, User $pembuat): Kelas
     {
         $kelas = $murid->kelasAktif()
-            ->wherePivot('status', StatusKelasMurid::Aktif)
+            ->whereIn('kelas_murid.id', KelasMurid::query()->berjalan()->select('kelas_murid.id'))
             ->diampuOleh($pembuat)
             ->first();
 

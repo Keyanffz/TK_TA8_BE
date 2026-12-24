@@ -9,6 +9,24 @@
 	root /app/public
 	encode zstd br gzip
 
+	# JSON diurai penuh sebelum login dan batas percobaan diperiksa, jadi body besar hanya diterima untuk unggahan file.
+	# Isian JSON terbesar (pengaturan website) jauh di bawah 1 MB. Laravel mengenali JSON dari kata "json" di Content-Type.
+	@bukanUnggahan expression `!{header.Content-Type}.startsWith("multipart/form-data") || {header.Content-Type}.contains("json")`
+	request_body @bukanUnggahan {
+		max_size 1MB
+	}
+
+	# Unggahan biasa satu file, maksimal 5 MB. Body sampai 105 MB hanya untuk tiga route yang menerima banyak foto. Caddy
+	# tidak bisa memeriksa tokennya, jadi syarat Bearer hanya menyaring permintaan yang pasti ditolak Laravel.
+	@selainFotoBanyak not {
+		method POST
+		header Authorization "Bearer *"
+		path /api/v1/kegiatan /api/v1/kegiatan/*/foto /api/v1/galeri-album/*/foto
+	}
+	request_body @selainFotoBanyak {
+		max_size 10MB
+	}
+
 	@statis {
 		file {path}
 		not path *.php */

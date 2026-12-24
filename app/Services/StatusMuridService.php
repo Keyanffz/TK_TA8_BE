@@ -42,14 +42,17 @@ class StatusMuridService
      */
     public function ubah(Murid $murid, array $perubahan, User $pelaku): Murid
     {
-        if ($murid->status === $perubahan['status']) {
-            throw new BusinessRuleException("{$murid->nama_lengkap} sudah berstatus {$perubahan['status']->label()}.");
-        }
+        $murid = DB::transaction(function () use ($murid, $perubahan, $pelaku): Murid {
+            $murid = Murid::query()->lockForUpdate()->findOrFail($murid->id);
 
-        DB::transaction(function () use ($murid, $perubahan, $pelaku): void {
-            Murid::query()->lockForUpdate()->findOrFail($murid->id);
+            if ($murid->status === $perubahan['status']) {
+                throw new BusinessRuleException("{$murid->nama_lengkap} sudah berstatus {$perubahan['status']->label()}.");
+            }
+
             $this->terapkan($murid, $perubahan, $pelaku);
-        });
+
+            return $murid;
+        }, attempts: KelasService::PERCOBAAN_TRANSAKSI);
 
         activity('murid')->causedBy($pelaku)->performedOn($murid)->event('status_diubah')
             ->withProperties(['ke' => $perubahan['status']->value, 'tanggal' => $perubahan['tanggal']->toDateString()])
@@ -78,7 +81,7 @@ class StatusMuridService
             }
 
             return $murid->count();
-        });
+        }, attempts: KelasService::PERCOBAAN_TRANSAKSI);
 
         $dilewati = count($muridIds) - $diubah;
         activity('murid')->causedBy($pelaku)->event('status_diubah_massal')
@@ -97,7 +100,7 @@ class StatusMuridService
      */
     public function muridAktifDiKelas(Kelas $kelas): array
     {
-        $ids = $kelas->muridAktif()->pluck('murid.id')->map(fn (mixed $id): int => (int) $id)->values()->all();
+        $ids = $kelas->murid()->wherePivot('status', StatusKelasMurid::Aktif)->pluck('murid.id')->map(fn (mixed $id): int => (int) $id)->values()->all();
 
         if ($ids === []) {
             throw new BusinessRuleException("Tidak ada murid aktif di {$kelas->nama}.");
@@ -175,7 +178,6 @@ class StatusMuridService
         };
 
         $penempatan = KelasMurid::query()
-            ->with('kelas')
             ->where('murid_id', $murid->id)
             ->whereIn('status', $dari)
             ->whereHas('kelas.tahunAjaran', fn (Builder $tahunAjaran) => $tahunAjaran->where('is_aktif', true))
@@ -187,7 +189,7 @@ class StatusMuridService
         }
 
         if ($ke === StatusKelasMurid::Aktif) {
-            $this->kelasService->pastikanMuatKapasitas($penempatan->kelas, 1);
+            $this->kelasService->pastikanMuatKapasitas(Kelas::query()->lockForUpdate()->findOrFail($penempatan->kelas_id), 1);
         }
 
         $penempatan->update(['status' => $ke]);

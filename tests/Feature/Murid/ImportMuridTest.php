@@ -476,3 +476,79 @@ it('menandai murid hasil import belum lengkap, membuatkan akun Wali dari nama pa
         'ibu' => [...$orangTua, 'no_hp' => '081234500011'],
     ])->assertOk()->assertJsonPath('data.data_kurang', [])->assertJsonPath('data.data_lengkap', true);
 });
+
+it('menerima 500 baris data di antara judul ulang dan baris kosong', function () {
+    $baris = array_map(fn (int $ke): array => barisMurid(['nisn' => null, 'nama_lengkap' => "Murid {$ke}"]), range(1, 500));
+
+    $this->actingAs($this->kepsek)->post('/api/v1/murid/import/pratinjau', ['file' => fileXlsx([...array_fill(0, 40, []), ...$baris])])
+        ->assertOk()
+        ->assertJsonPath('data.ringkasan', ['total' => 500, 'valid' => 500, 'invalid' => 0]);
+});
+
+it('menolak file kecil yang selnya berjauhan tanpa membentuk semua baris di antaranya', function (int $baris) {
+    $spreadsheet = new Spreadsheet;
+    $spreadsheet->getActiveSheet()->fromArray([array_keys(KolomImportMurid::petunjuk()), array_values(barisMurid())]);
+    $spreadsheet->getActiveSheet()->setCellValue([400, $baris], 'x');
+    $path = (string) tempnam(sys_get_temp_dir(), 'import-murid');
+    (new Xlsx($spreadsheet))->save($path);
+    unset($spreadsheet);
+    gc_collect_cycles();
+    memory_reset_peak_usage();
+    $sebelum = memory_get_usage();
+
+    $this->actingAs($this->kepsek)->post('/api/v1/murid/import', ['file' => new UploadedFile($path, 'jarang.xlsx', null, null, true)])
+        ->assertStatus(422)
+        ->assertJsonPath('errors.file.0', 'File berisi sel di bawah baris 1000. Hapus baris kosong berformat di bawah data, atau bagi menjadi beberapa file.');
+
+    expect((memory_get_peak_usage() - $sebelum) / 1024 / 1024)->toBeLessThan(32)
+        ->and(Murid::query()->count())->toBe(0);
+})->with([1001, 30000]);
+
+it('menolak file yang isinya memuai jauh setelah dibuka', function () {
+    $path = (string) tempnam(sys_get_temp_dir(), 'import-murid');
+    copy(fileXlsx([barisMurid()])->getRealPath(), $path);
+    $zip = new ZipArchive;
+    $zip->open($path);
+    $zip->addFromString('xl/sharedStrings.xml', '<sst>'.str_repeat(' ', 11 * 1024 * 1024).'</sst>');
+    $zip->close();
+
+    $this->actingAs($this->kepsek)->post('/api/v1/murid/import/pratinjau', ['file' => new UploadedFile($path, 'memuai.xlsx', null, null, true)])
+        ->assertStatus(422)
+        ->assertJsonPath('errors.file.0', 'Isi file terlalu besar untuk diimpor. Hapus sheet dan kolom yang tidak dipakai, atau bagi menjadi beberapa file.');
+});
+
+it('menghitung isi file yang memuai walau ekstensinya bukan xml', function () {
+    $path = (string) tempnam(sys_get_temp_dir(), 'import-murid');
+    copy(fileXlsx([barisMurid()])->getRealPath(), $path);
+    $zip = new ZipArchive;
+    $zip->open($path);
+    $zip->addFromString('xl/worksheets/sheet1.bin', str_repeat(' ', 11 * 1024 * 1024));
+    $zip->close();
+
+    $this->actingAs($this->kepsek)->post('/api/v1/murid/import/pratinjau', ['file' => new UploadedFile($path, 'memuai.xlsx', null, null, true)])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['file']);
+});
+
+it('menolak sel berisi teks yang sangat panjang', function () {
+    $this->actingAs($this->kepsek)->post('/api/v1/murid/import/pratinjau', ['file' => fileXlsx([barisMurid(['alamat' => str_repeat('a', 2001)])])])
+        ->assertStatus(422)
+        ->assertJsonPath('errors.file.0', 'File berisi sel dengan teks lebih dari 2000 karakter. Persingkat isinya, lalu unggah lagi.');
+});
+
+it('tidak membentuk sejuta baris dari satu baris kosong berformat di dasar sheet', function () {
+    $path = (string) tempnam(sys_get_temp_dir(), 'import-murid');
+    copy(fileXlsx([barisMurid()])->getRealPath(), $path);
+    $zip = new ZipArchive;
+    $zip->open($path);
+    $sheet = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+    $zip->addFromString('xl/worksheets/sheet1.xml', str_replace('</sheetData>', '<row r="1048576" hidden="1" ht="30" customHeight="1"/></sheetData>', $sheet));
+    $zip->close();
+    gc_collect_cycles();
+    memory_reset_peak_usage();
+    $sebelum = memory_get_usage();
+
+    $this->actingAs($this->kepsek)->post('/api/v1/murid/import/pratinjau', ['file' => new UploadedFile($path, 'kosong.xlsx', null, null, true)]);
+
+    expect((memory_get_peak_usage() - $sebelum) / 1024 / 1024)->toBeLessThan(32);
+});

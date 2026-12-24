@@ -12,6 +12,7 @@ use App\Models\Murid;
 use App\Models\User;
 use App\Notifications\PendaftaranDiprosesNotification;
 use App\Notifications\UsernameWaliDiubahNotification;
+use App\Support\LembarImport;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
@@ -20,10 +21,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
-use Maatwebsite\Excel\Concerns\Import;
 use Maatwebsite\Excel\Excel as JenisFile;
-use Maatwebsite\Excel\Facades\Excel;
-use PhpOffice\PhpSpreadsheet\Exception as SpreadsheetException;
 
 /**
  * NIS murid diisi Kepala Sekolah dengan format bebas (A2.1). Satu murid lewat `PATCH /murid/{id}/nis`, banyak murid
@@ -177,12 +175,7 @@ class NisMuridService
      */
     public function baca(UploadedFile $file): array
     {
-        try {
-            $sel = Excel::toArray(new class implements Import {}, $file, null, JenisFile::XLSX)[0] ?? [];
-        } catch (SpreadsheetException) {
-            throw ValidationException::withMessages(['file' => 'File tidak bisa dibaca. Pakai file .xlsx dari tombol Unduh Daftar Murid.']);
-        }
-
+        $sel = LembarImport::baca($file, JenisFile::XLSX, 'File tidak bisa dibaca. Pakai file .xlsx dari tombol Unduh Daftar Murid.');
         $judul = array_map(fn (mixed $isi): string => Str::slug(trim(is_scalar($isi) ? (string) $isi : ''), '_'), array_shift($sel) ?? []);
         $kurang = array_diff(['id', 'nama_lengkap', 'nis'], $judul);
 
@@ -299,7 +292,7 @@ class NisMuridService
         if (Str::length($nis) > self::PANJANG_MAKSIMAL) {
             return ['NIS maksimal '.self::PANJANG_MAKSIMAL.' karakter.'];
         }
-        if (preg_match('#^[A-Z0-9./-]+$#', $nis) !== 1) {
+        if (preg_match(LoginWaliRequest::POLA_NIS, $nis) !== 1) {
             return ['NIS hanya boleh berisi huruf, angka, titik, strip, dan garis miring.'];
         }
 
@@ -351,13 +344,14 @@ class NisMuridService
 
     /**
      * Akun yang username-nya NIS lama murid ini (akun otomatisnya, termasuk yang sudah dinonaktifkan) ikut memakai NIS
-     * baru. Akun keluarga yang username-nya NIS kakak/adik tidak tersentuh.
+     * baru. Akun keluarga yang username-nya NIS kakak/adik tidak tersentuh, dan akun aktif yang sudah dilepas dari murid ini
+     * tetap memakai NIS lama supaya tidak ikut mengetahui NIS barunya.
      */
     private function gantiUsername(Murid $murid, string $nisLama, User $pelaku): void
     {
         $akun = User::query()->where('role', Role::WaliMurid)->where('username', $nisLama)->first();
 
-        if ($akun === null) {
+        if ($akun === null || ($akun->status === StatusAkun::Aktif && ! $murid->waliMurid()->where('user_id', $akun->id)->exists())) {
             return;
         }
 

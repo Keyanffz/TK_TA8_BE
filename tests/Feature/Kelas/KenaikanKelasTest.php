@@ -1,11 +1,17 @@
 <?php
 
+use App\Enums\Hubungan;
 use App\Enums\StatusKelasMurid;
 use App\Enums\StatusMurid;
+use App\Models\JenisTagihan;
+use App\Models\KegiatanKelas;
 use App\Models\Kelas;
 use App\Models\KelasMurid;
 use App\Models\Murid;
+use App\Models\Tagihan;
 use App\Models\TahunAjaran;
+use App\Models\WaliMurid;
+use Illuminate\Support\Carbon;
 
 /**
  * Tahun ajaran aktif 2026/2027: Aisyah dan Bima di TK A1, Citra di TK B1.
@@ -116,3 +122,66 @@ it('memvalidasi isian kenaikan kelas', function (array $penempatan, string $fiel
     'lulus dengan kelas tujuan' => [['status' => 'lulus', 'kelas_tujuan_id' => 1], 'penempatan.0.kelas_tujuan_id'],
     'status keluar tidak dipakai di kenaikan' => [['status' => 'keluar'], 'penempatan.0.status'],
 ]);
+
+/**
+ * Kenaikan diproses 20 Mei 2027, sebulan sebelum tahun ajaran selesai: Aisyah naik, Bima tinggal kelas.
+ */
+function prosesKenaikanMei(object $test): void
+{
+    Carbon::setTestNow('2027-05-20 09:00:00');
+    $test->actingAs($test->kepsek)->postJson('/api/v1/kelas/kenaikan', [
+        'tahun_ajaran_tujuan_id' => $test->tujuan->id,
+        'penempatan' => [
+            ['murid_id' => $test->aisyah->id, 'kelas_tujuan_id' => $test->b1Baru->id, 'status' => 'naik'],
+            ['murid_id' => $test->bima->id, 'kelas_tujuan_id' => $test->a1Baru->id, 'status' => 'tinggal'],
+        ],
+    ])->assertOk();
+}
+
+it('tetap menagih, mengabsen, dan menghitung murid di kelas lama sampai tahun ajaran baru diaktifkan', function () {
+    $this->aktif->update(['tanggal_mulai' => '2026-07-13']);
+    $this->tujuan->update(['tanggal_mulai' => '2027-07-12', 'tanggal_selesai' => '2028-06-23']);
+    $waliKelas = buatGuru();
+    $this->a1->update(['wali_kelas_id' => $waliKelas->id]);
+    $spp = JenisTagihan::factory()->for($this->aktif)->create(['nama' => 'SPP', 'tingkat' => null]);
+    prosesKenaikanMei($this);
+
+    Carbon::setTestNow('2027-06-01 08:00:00');
+    $this->artisan('tagihan:generate')->assertSuccessful();
+    expect(Tagihan::query()->where('jenis_tagihan_id', $spp->id)->pluck('murid_id')->all())->toEqualCanonicalizing([$this->aisyah->id, $this->bima->id, $this->citra->id]);
+
+    $tagihan = Tagihan::query()->where('murid_id', $this->aisyah->id)->sole();
+    $this->actingAs($waliKelas->user)->postJson("/api/v1/tagihan/{$tagihan->id}/pembayaran", ['jumlah' => 1000, 'tanggal_bayar' => '2027-06-01'])->assertCreated();
+    $this->putJson("/api/v1/kelas/{$this->a1->id}/absensi-murid", ['tanggal' => '2027-06-01', 'absensi' => [
+        ['murid_id' => $this->aisyah->id, 'status' => 'hadir'], ['murid_id' => $this->bima->id, 'status' => 'hadir'],
+    ]])->assertOk();
+    $this->getJson("/api/v1/kelas/{$this->a1->id}")->assertJsonPath('data.jumlah_murid', 2);
+
+    $this->actingAs($this->kepsek)->postJson("/api/v1/tahun-ajaran/{$this->tujuan->id}/aktifkan")->assertOk();
+    $this->getJson("/api/v1/kelas/{$this->a1->id}")->assertJsonPath('data.jumlah_murid', 0);
+    $this->getJson("/api/v1/kelas/{$this->b1Baru->id}")->assertJsonPath('data.jumlah_murid', 1);
+});
+
+it('hanya meluluskan murid yang belum diproses naik kelas saat meluluskan satu kelas', function () {
+    prosesKenaikanMei($this);
+    $dimas = Murid::factory()->create();
+    $this->a1->murid()->attach($dimas);
+
+    $this->postJson('/api/v1/murid/status-massal', ['kelas_id' => $this->a1->id, 'status' => 'lulus', 'tanggal' => '2027-05-20', 'tahun_lulus' => 2027])
+        ->assertOk()->assertJsonPath('data.diubah', 1);
+
+    expect($this->aisyah->fresh()?->status)->toBe(StatusMurid::Aktif)->and($dimas->fresh()?->status)->toBe(StatusMurid::Lulus);
+});
+
+it('menutup kelas lama dan kelas tahun berikutnya untuk murid yang keluar setelah diproses naik kelas', function () {
+    $ibu = WaliMurid::factory()->create();
+    $this->aisyah->waliMurid()->attach($ibu, ['hubungan' => Hubungan::Ibu, 'is_kontak_utama' => true]);
+    prosesKenaikanMei($this);
+    $this->patchJson("/api/v1/murid/{$this->aisyah->id}/status", ['status' => 'keluar', 'tanggal' => '2027-05-20'])->assertOk();
+    $kegiatan = KegiatanKelas::factory()->for($this->b1Baru)->create();
+
+    $this->getJson("/api/v1/kelas/{$this->a1->id}")->assertJsonPath('data.jumlah_murid', 1);
+    $this->actingAs($this->kepsek)->postJson("/api/v1/tahun-ajaran/{$this->tujuan->id}/aktifkan")->assertOk();
+    $this->getJson("/api/v1/kelas/{$this->b1Baru->id}")->assertJsonPath('data.jumlah_murid', 0);
+    $this->actingAs($ibu->user)->getJson("/api/v1/kegiatan/{$kegiatan->id}")->assertNotFound();
+});

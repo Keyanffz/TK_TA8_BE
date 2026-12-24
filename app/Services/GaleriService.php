@@ -26,14 +26,12 @@ class GaleriService
      */
     public function buat(array $data, ?UploadedFile $cover): GaleriAlbum
     {
-        $coverPath = $cover === null ? null : $this->media->simpanGambar($cover, MediaService::DISK_PUBLIK, self::FOLDER);
-
-        return GaleriAlbum::query()->create([
+        return $this->media->denganGambar($cover, MediaService::DISK_PUBLIK, self::FOLDER, fn (?string $coverPath): GaleriAlbum => GaleriAlbum::query()->create([
             'is_publik' => false,
             ...$data,
             'slug' => SlugUnik::dari(GaleriAlbum::query(), (string) $data['judul'], 'album'),
             'cover_path' => $coverPath,
-        ]);
+        ]));
     }
 
     /**
@@ -43,11 +41,8 @@ class GaleriService
     {
         $coverLama = $album->cover_path;
 
-        if ($cover !== null) {
-            $data['cover_path'] = $this->media->simpanGambar($cover, MediaService::DISK_PUBLIK, self::FOLDER);
-        }
-
-        $album->update($data);
+        $this->media->denganGambar($cover, MediaService::DISK_PUBLIK, self::FOLDER, fn (?string $coverBaru): bool => $album
+            ->update([...$data, 'cover_path' => $coverBaru ?? $coverLama]));
 
         if ($cover !== null && ! $this->dipakaiFoto($album, $coverLama)) {
             $this->media->hapus($coverLama, MediaService::DISK_PUBLIK);

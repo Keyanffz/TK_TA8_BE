@@ -17,8 +17,8 @@ class ResetPasswordRequest extends FormRequest
     {
         return [
             'token' => ['required', 'string'],
-            'email' => ['required', 'email'],
-            'password' => ['required', 'confirmed', Password::defaults()],
+            'email' => self::aturanEmail(),
+            'password' => ['required', 'string', 'confirmed', Password::defaults()],
         ];
     }
 }

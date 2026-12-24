@@ -19,6 +19,8 @@ use Illuminate\Support\Facades\DB;
  */
 class KelasService
 {
+    public const PERCOBAAN_TRANSAKSI = 3;
+
     public function __construct(private readonly PengaturanService $pengaturan) {}
 
     /**
@@ -92,7 +94,7 @@ class KelasService
             $this->pastikanMuatKapasitas($kelas, $murid->count());
 
             $kelas->murid()->attach($murid->modelKeys(), ['status' => StatusKelasMurid::Aktif]);
-        });
+        }, attempts: self::PERCOBAAN_TRANSAKSI);
 
         return $kelas;
     }
@@ -150,11 +152,19 @@ class KelasService
     }
 
     /**
+     * Baris kelas harus sudah terkunci. Hitungannya memakai kunci dan join, bukan `muridAktif()`: di MariaDB pembacaan biasa
+     * dan subquery memakai keadaan saat transaksi dimulai, jadi murid yang baru dimasukkan transaksi lain tidak terhitung.
+     * MariaDB 11.8 menolak pembacaan terkunci yang keadaannya sudah usang, jadi transaksinya diulang (`PERCOBAAN_TRANSAKSI`).
+     *
      * @throws BusinessRuleException
      */
     public function pastikanMuatKapasitas(Kelas $kelas, int $jumlahBaru): void
     {
-        $sisa = $kelas->kapasitas - $kelas->muridAktif()->count();
+        $terisi = $kelas->kelasMurid()->join('murid', 'murid.id', '=', 'kelas_murid.murid_id')
+            ->whereNull('murid.deleted_at')->where('murid.status', StatusMurid::Aktif)
+            ->whereNotIn('kelas_murid.status', [StatusKelasMurid::Lulus, StatusKelasMurid::Keluar])
+            ->sharedLock()->count();
+        $sisa = $kelas->kapasitas - $terisi;
 
         if ($jumlahBaru > $sisa) {
             throw new BusinessRuleException("Kelas {$kelas->nama} hanya punya sisa {$sisa} tempat (kapasitas {$kelas->kapasitas}), sedangkan yang akan ditempatkan {$jumlahBaru} murid.");

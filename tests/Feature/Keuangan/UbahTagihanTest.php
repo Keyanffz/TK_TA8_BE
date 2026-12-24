@@ -49,8 +49,8 @@ it('mengubah jatuh tempo, potongan, dan catatan lalu menghitung ulang total', fu
 
     $log = Activity::query()->where('log_name', 'tagihan')->where('event', 'diubah')->sole();
     expect($log->causer_id)->toBe($this->bendahara->id)
-        ->and($log->properties['sebelum'])->toBe(['jatuh_tempo' => '2026-10-10', 'potongan' => 0, 'total' => 150000, 'status' => 'belum_bayar'])
-        ->and($log->properties['sesudah'])->toBe(['jatuh_tempo' => '2026-10-20', 'potongan' => 50000, 'total' => 100000, 'status' => 'belum_bayar']);
+        ->and($log->properties['sebelum'])->toBe(['jatuh_tempo' => '2026-10-10', 'potongan' => 0, 'total' => 150000, 'status' => 'belum_bayar', 'catatan' => null])
+        ->and($log->properties['sesudah'])->toBe(['jatuh_tempo' => '2026-10-20', 'potongan' => 50000, 'total' => 100000, 'status' => 'belum_bayar', 'catatan' => 'Potongan untuk anak kedua.']);
 });
 
 it('hanya mengubah field yang dikirim', function () {
@@ -146,4 +146,20 @@ it('menutup perubahan tagihan untuk guru tanpa izin keuangan dan wali murid', fu
 
     $this->actingAs(buatGuru()->user)->putJson("/api/v1/tagihan/{$this->tagihan->id}", ['potongan' => 10000])->assertForbidden();
     $this->actingAs($wali->user)->putJson("/api/v1/tagihan/{$this->tagihan->id}", ['potongan' => 10000])->assertForbidden();
+});
+
+it('membatalkan perubahan tagihan kalau log aktivitasnya gagal ditulis', function () {
+    Activity::creating(fn () => throw new RuntimeException('log gagal'));
+
+    $this->actingAs($this->bendahara)->putJson("/api/v1/tagihan/{$this->tagihan->id}", ['potongan' => 50000])->assertServerError();
+
+    expect($this->tagihan->fresh()?->potongan)->toBe(0);
+});
+
+it('tidak menemukan murid dari potongan NISN di daftar tagihan yang tidak menampilkannya', function () {
+    $this->aisyah->update(['nisn' => '0051234567']);
+
+    $this->actingAs($this->bendahara)->getJson('/api/v1/tagihan?search=0051234')->assertOk()->assertJsonCount(0, 'data');
+    $this->actingAs($this->bendahara)->getJson('/api/v1/tagihan?search=Aisyah')->assertOk()->assertJsonCount(1, 'data');
+    $this->actingAs($this->kepsek)->getJson('/api/v1/murid?search=0051234')->assertOk()->assertJsonCount(1, 'data');
 });

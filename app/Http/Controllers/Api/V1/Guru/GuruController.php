@@ -75,10 +75,11 @@ class GuruController extends Controller
      * Mengubah data guru, termasuk tampil di landing page. Izin modul diubah lewat `PUT /guru/{id}/izin`.
      *
      * Mengganti `email` melepas akun Google yang sebelumnya terikat, jadi guru masuk dengan akun Google email baru.
+     * Kepala Sekolah yang mengganti email akunnya sendiri wajib mengirim `current_password`.
      */
-    public function update(SimpanGuruRequest $request, int $id): JsonResponse
+    public function update(SimpanGuruRequest $request, int $id, #[CurrentUser] User $kepalaSekolah): JsonResponse
     {
-        $guru = $this->guruService->perbarui($this->cariGuru($id), $request->validated(), $request->foto());
+        $guru = $this->guruService->perbarui($this->cariGuru($id), $request->validated(), $request->foto(), $kepalaSekolah);
 
         return ApiResponse::success(new GuruResource($guru), 'Data guru tersimpan.');
     }

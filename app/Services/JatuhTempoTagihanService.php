@@ -28,16 +28,21 @@ class JatuhTempoTagihanService
      */
     public function tandaiTerlambat(Carbon $hariIni, bool $simulasi = false): int
     {
-        $query = Tagihan::query()->where('status', StatusTagihan::BelumBayar)->whereDate('jatuh_tempo', '<', $hariIni->toDateString());
+        $lewat = fn (): Builder => Tagihan::query()->where('status', StatusTagihan::BelumBayar)->whereDate('jatuh_tempo', '<', $hariIni->toDateString());
 
         if ($simulasi) {
-            return $query->count();
+            return $lewat()->count();
         }
 
         $jumlah = 0;
-        $this->denganPenerima($query)->chunkById(self::UKURAN_CHUNK, function (Collection $tagihan) use (&$jumlah): void {
+        $this->denganPenerima($lewat())->chunkById(self::UKURAN_CHUNK, function (Collection $tagihan) use (&$jumlah, $lewat): void {
             foreach ($tagihan as $satu) {
-                $satu->update(['status' => StatusTagihan::Terlambat]);
+                // Tagihan bisa dilunasi, dibatalkan, atau dimundurkan jatuh temponya sejak daftar ini dibaca.
+                if ($lewat()->whereKey($satu->id)->update(['status' => StatusTagihan::Terlambat]) === 0) {
+                    continue;
+                }
+
+                $satu->status = StatusTagihan::Terlambat;
                 Notification::send($satu->murid->waliMurid->pluck('user'), new TagihanTerlambatNotification($satu));
                 $jumlah++;
             }

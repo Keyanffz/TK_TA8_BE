@@ -317,3 +317,12 @@ it('membalas 404 untuk bukti pembayaran tunai', function () {
 
     $this->actingAs($this->kepsek)->get("/api/v1/pembayaran/{$tunai->id}/bukti")->assertNotFound();
 });
+
+it('menolak tanggal bayar lebih dari setahun sebelum tahun ajaran tagihannya', function () {
+    $this->tagihan->tahunAjaran->update(['tanggal_mulai' => '2026-07-13']);
+    $bayar = fn (string $tanggal) => $this->actingAs($this->kepsek)->postJson("/api/v1/tagihan/{$this->tagihan->id}/pembayaran", ['jumlah' => 1000, 'tanggal_bayar' => $tanggal]);
+
+    $bayar('1026-10-05')->assertStatus(422)->assertJsonPath('errors.tanggal_bayar.0', 'Tanggal bayar tidak boleh sebelum 13 Juli 2025. Periksa lagi tahunnya.');
+    $bayar('2025-07-12')->assertStatus(422);
+    $bayar('2025-07-13')->assertCreated();
+});

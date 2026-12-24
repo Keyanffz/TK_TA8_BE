@@ -14,7 +14,7 @@ use Illuminate\Validation\Rule;
  */
 class SimpanKelasRequest extends FormRequest
 {
-    private const KAPASITAS_MAKSIMAL = 50;
+    public const KAPASITAS_MAKSIMAL = 50;
 
     /**
      * @return array<string, mixed>
@@ -46,7 +46,7 @@ class SimpanKelasRequest extends FormRequest
     }
 
     /**
-     * Guru yang belum disetujui atau sudah nonaktif tidak bisa login, jadi tidak bisa mengampu kelas.
+     * Guru nonaktif tidak bisa login, jadi tidak bisa mengampu kelas.
      */
     private function guruAktif(): Closure
     {

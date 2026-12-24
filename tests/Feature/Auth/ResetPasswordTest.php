@@ -3,11 +3,16 @@
 use App\Models\User;
 use App\Models\WaliMurid;
 use App\Notifications\ResetPasswordNotification;
+use Carbon\CarbonInterval;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Sleep;
 
 const PESAN_TAUTAN_TERKIRIM = 'Jika email ini terdaftar sebagai akun Kepala Sekolah, tautan untuk mengatur ulang password sudah dikirim. Periksa kotak masuk atau folder spam.';
+
+// Waktu respons sengaja diratakan `Timebox`; test tidak perlu menunggunya.
+beforeEach(fn () => Sleep::fake());
 
 it('mengirim tautan reset yang mengarah ke halaman frontend', function () {
     Notification::fake();
@@ -110,4 +115,41 @@ it('tidak mereset password akun wali murid', function () {
     ])->assertStatus(422);
 
     expect(Hash::check('passwordBaru2026', (string) $wali->fresh()?->password))->toBeFalse();
+});
+
+it('menunggu sampai lama respons yang sama untuk email terdaftar dan tidak terdaftar', function (string $url, array $isi) {
+    Notification::fake();
+    $kepsek = buatKepalaSekolah();
+
+    foreach ([$kepsek->email, 'tidak.ada@gmail.com'] as $email) {
+        $this->postJson($url, ['email' => $email, ...$isi]);
+    }
+
+    Sleep::assertSlept(fn (CarbonInterval $lama): bool => $lama->totalMilliseconds > 500, 2);
+})->with([
+    'minta tautan' => ['/api/v1/auth/forgot-password', []],
+    'pakai tautan' => ['/api/v1/auth/reset-password', ['token' => 'token-karangan', 'password' => 'passwordBaru2026', 'password_confirmation' => 'passwordBaru2026']],
+]);
+
+it('mengirim paling banyak 3 tautan reset per jam tanpa mengubah responsnya', function () {
+    Notification::fake();
+    $kepsek = buatKepalaSekolah();
+
+    foreach (range(1, 5) as $ke) {
+        $this->travel(61)->seconds();
+        $this->withServerVariables(['REMOTE_ADDR' => "203.0.113.{$ke}"])
+            ->postJson('/api/v1/auth/forgot-password', ['email' => $kepsek->email])
+            ->assertOk()
+            ->assertJsonPath('message', PESAN_TAUTAN_TERKIRIM);
+    }
+
+    Notification::assertSentToTimes($kepsek, ResetPasswordNotification::class, 3);
+});
+
+it('membatasi permintaan reset password 5 kali per menit per IP', function () {
+    foreach (range(1, 5) as $_) {
+        $this->postJson('/api/v1/auth/forgot-password', ['email' => 'tidak.ada@gmail.com'])->assertOk();
+    }
+
+    $this->postJson('/api/v1/auth/forgot-password', ['email' => 'tidak.ada@gmail.com'])->assertTooManyRequests();
 });

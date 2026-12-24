@@ -4,7 +4,6 @@ namespace App\Policies;
 
 use App\Enums\LevelIzin;
 use App\Enums\ModulIzin;
-use App\Enums\StatusKelasMurid;
 use App\Models\Kelas;
 use App\Models\Tagihan;
 use App\Models\User;
@@ -45,7 +44,7 @@ class TagihanPolicy
         return Kelas::query()
             ->whereHas('tahunAjaran', fn (Builder $tahunAjaran) => $tahunAjaran->where('is_aktif', true))
             ->whereHas('waliKelas', fn (Builder $guru) => $guru->where('user_id', $user->id))
-            ->whereHas('kelasMurid', fn (Builder $penempatan) => $penempatan->where('murid_id', $muridId)->where('status', StatusKelasMurid::Aktif))
+            ->whereHas('kelasMurid', fn (Builder $penempatan) => $penempatan->berjalan()->where('murid_id', $muridId))
             ->exists();
     }
 }

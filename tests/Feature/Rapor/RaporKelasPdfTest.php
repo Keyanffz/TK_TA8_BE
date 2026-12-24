@@ -9,6 +9,8 @@ use App\Models\Rapor;
 use App\Models\TahunAjaran;
 use App\Models\User;
 use App\Services\RaporPdfService;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -71,4 +73,23 @@ it('menolak guru kelas lain walau berizin data murid, wali murid, dan semester y
     $this->actingAs($this->buAini->user)->getJson("/api/v1/kelas/{$this->kelas->id}/rapor/pdf?semester=3")
         ->assertStatus(422)
         ->assertJsonValidationErrors(['semester']);
+});
+
+it('memuat rapor satu kelas tanpa menambah query per murid', function () {
+    $kelas = Kelas::factory()->create();
+    $kepsek = buatKepalaSekolah();
+    $hitung = function () use ($kelas, $kepsek): int {
+        Rapor::factory()->count(3)->create(['disetujui_oleh' => $kepsek->id, 'kelas_id' => $kelas->id, 'tahun_ajaran_id' => $kelas->tahun_ajaran_id, 'semester' => 1, 'status' => 'terbit']);
+        $jumlah = 0;
+        DB::listen(function () use (&$jumlah): void {
+            $jumlah++;
+        });
+        app(RaporPdfService::class)->isiKelas($kelas, 1);
+        DB::getEventDispatcher()->forget(QueryExecuted::class);
+
+        return $jumlah;
+    };
+    $hitung();
+
+    expect($hitung())->toBe($hitung());
 });

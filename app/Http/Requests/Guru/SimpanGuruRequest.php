@@ -5,6 +5,7 @@ namespace App\Http\Requests\Guru;
 use App\Enums\JenisKelamin;
 use App\Http\Requests\Concerns\MenormalkanEmail;
 use App\Models\Guru;
+use App\Models\User;
 use App\Rules\NomorHp;
 use App\Services\MediaService;
 use Illuminate\Foundation\Http\FormRequest;
@@ -24,11 +25,14 @@ class SimpanGuruRequest extends FormRequest
      */
     public function rules(): array
     {
-        $userId = $this->route('id') === null ? null : Guru::query()->whereKey($this->route('id'))->value('user_id');
+        $akun = $this->route('id') === null ? null : Guru::query()->with('user')->find($this->route('id'))?->user;
 
         return [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
+            'email' => [...self::aturanEmail(), Rule::unique('users', 'email')->ignore($akun?->id)],
+            // Wajib hanya saat Kepala Sekolah mengganti email akunnya sendiri: pemegang email baru bisa masuk dengan Google
+            // atau meminta tautan reset, jadi sesi yang tertinggal terbuka tidak boleh cukup untuk mengambil alih akun.
+            'current_password' => $this->gantiEmailSendiri($akun) ? ['bail', 'required', 'string', 'current_password:sanctum'] : ['nullable', 'string'],
             'no_hp' => ['required', new NomorHp],
             'jenis_kelamin' => ['required', Rule::enum(JenisKelamin::class)],
             'nip' => ['nullable', 'string', 'max:30'],
@@ -43,9 +47,22 @@ class SimpanGuruRequest extends FormRequest
         ];
     }
 
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['current_password.required' => 'Masukkan password Anda untuk mengganti email akun ini.'];
+    }
+
+    private function gantiEmailSendiri(?User $akun): bool
+    {
+        return $akun !== null && $akun->is($this->user()) && $this->input('email') !== $akun->email;
+    }
+
     public function foto(): ?UploadedFile
     {
-        $file = $this->file('foto');
+        $file = $this->validated('foto');
 
         return $file instanceof UploadedFile ? $file : null;
     }

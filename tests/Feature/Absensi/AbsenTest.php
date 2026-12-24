@@ -5,9 +5,11 @@ use App\Enums\StatusAbsensi;
 use App\Enums\StatusAkun;
 use App\Models\Absensi;
 use App\Models\User;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -272,4 +274,21 @@ it('menolak wali murid di semua endpoint absensi', function (string $metode, str
 it('menolak permintaan tanpa login di endpoint absensi', function () {
     $this->getJson('/api/v1/absensi/hari-ini')->assertUnauthorized();
     $this->postJson('/api/v1/absensi')->assertUnauthorized();
+});
+
+it('tidak menyimpan absen pulang kalau absen masuknya dikoreksi menjadi tidak hadir saat foto diproses', function () {
+    $this->actingAs($this->guru)->post('/api/v1/absensi', isianAbsen())->assertCreated();
+    Carbon::setTestNow('2026-10-01 12:05:00');
+    $sudah = false;
+    Event::listen(TransactionBeginning::class, function () use (&$sudah): void {
+        if (! $sudah) {
+            $sudah = true;
+            Absensi::query()->where('jenis', 'masuk')->update(['status' => StatusAbsensi::TidakHadir]);
+        }
+    });
+
+    $this->actingAs($this->guru)->post('/api/v1/absensi', isianAbsen('pulang'))->assertStatus(422)->assertJsonPath('code', 'BUSINESS_RULE');
+
+    expect(Absensi::query()->where('jenis', 'pulang')->exists())->toBeFalse()
+        ->and(Storage::disk('local')->allFiles())->toHaveCount(1);
 });

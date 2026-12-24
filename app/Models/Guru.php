@@ -70,7 +70,7 @@ class Guru extends Model
             ->orWhere('nuptk', 'like', "%{$kata}%")
             ->orWhereHas('user', fn (Builder $user) => $user
                 ->where('name', 'like', "%{$kata}%")
-                ->orWhere('email', 'like', "%{$kata}%")));
+                ->orWhere('email', 'like', '%'.User::normalkanEmail($kata).'%')));
     }
 
     /**
@@ -104,22 +104,6 @@ class Guru extends Model
         }
 
         return $izin;
-    }
-
-    /**
-     * @return HasMany<Kelas, $this>
-     */
-    public function kelasWali(): HasMany
-    {
-        return $this->hasMany(Kelas::class, 'wali_kelas_id');
-    }
-
-    /**
-     * @return HasMany<Kelas, $this>
-     */
-    public function kelasPendamping(): HasMany
-    {
-        return $this->hasMany(Kelas::class, 'guru_pendamping_id');
     }
 
     /**

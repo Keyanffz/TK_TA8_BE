@@ -85,11 +85,13 @@ class AbsenSusulanService
      */
     public function cabut(AksesAbsenSusulan $akses, User $pelaku): void
     {
-        if ($akses->dipakai_at !== null) {
-            throw new BusinessRuleException('Akses absen susulan ini sudah dipakai, jadi tidak bisa dicabut. Koreksi absensinya di Rekap Absensi.');
-        }
-
         DB::transaction(function () use ($akses, $pelaku): void {
+            $akses = AksesAbsenSusulan::query()->lockForUpdate()->findOrFail($akses->id);
+
+            if ($akses->dipakai_at !== null) {
+                throw new BusinessRuleException('Akses absen susulan ini sudah dipakai, jadi tidak bisa dicabut. Koreksi absensinya di Rekap Absensi.');
+            }
+
             $this->catatLog($akses, $pelaku, 'susulan_dicabut', "Mencabut akses absen {$akses->jenis->value} susulan {$akses->loadMissing('user')->user->name} {$akses->tanggal->toDateString()}");
             $akses->delete();
         });
@@ -114,6 +116,9 @@ class AbsenSusulanService
             $absensi = DB::transaction(function () use ($akses, $user, $path): Absensi {
                 $terkunci = AksesAbsenSusulan::query()->lockForUpdate()->findOrFail($akses->id);
                 $this->pastikanBisaDipakai($terkunci);
+                if ($akses->jenis === JenisAbsensi::Pulang) {
+                    $this->absensi->pastikanMasihPerluPulang($user->id, $akses->tanggal->toDateString());
+                }
 
                 $isi = [
                     'status' => $akses->jenis === JenisAbsensi::Masuk ? StatusAbsensi::Hadir : null,

@@ -61,9 +61,7 @@ it('menolak tautan wali yang sama ke murid yang sama dua kali', function () {
 });
 
 it('menyimpan penempatan murid di kelas beserta statusnya', function () {
-    $waliKelas = Guru::factory()->create();
-    $pendamping = Guru::factory()->create();
-    $kelas = Kelas::factory()->create(['wali_kelas_id' => $waliKelas->id, 'guru_pendamping_id' => $pendamping->id]);
+    $kelas = Kelas::factory()->create();
     $murid = Murid::factory()->create();
 
     $kelas->murid()->attach($murid, ['status' => StatusKelasMurid::Aktif]);
@@ -72,9 +70,7 @@ it('menyimpan penempatan murid di kelas beserta statusnya', function () {
 
     expect($penempatan?->is($kelas))->toBeTrue()
         ->and($penempatan?->pivot->status)->toBe(StatusKelasMurid::Aktif)
-        ->and($murid->kelasMurid()->first()?->kelas->tahunAjaran->is($kelas->tahunAjaran))->toBeTrue()
-        ->and($waliKelas->kelasWali()->first()?->is($kelas))->toBeTrue()
-        ->and($pendamping->kelasPendamping()->first()?->is($kelas))->toBeTrue();
+        ->and($murid->kelasMurid()->first()?->kelas->tahunAjaran->is($kelas->tahunAjaran))->toBeTrue();
 });
 
 it('menghubungkan tagihan ke murid, jenis tagihan, tahun ajaran, dan pembayarannya', function () {

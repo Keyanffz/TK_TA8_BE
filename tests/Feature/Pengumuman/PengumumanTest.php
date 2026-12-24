@@ -2,6 +2,7 @@
 
 use App\Enums\Hubungan;
 use App\Enums\StatusAkun;
+use App\Enums\StatusKelasMurid;
 use App\Enums\TargetPengumuman;
 use App\Jobs\KirimNotifikasiPengumuman;
 use App\Models\Kelas;
@@ -12,6 +13,7 @@ use App\Models\User;
 use App\Models\WaliMurid;
 use App\Notifications\PengumumanBaruNotification;
 use App\Services\PengumumanService;
+use App\Support\SlugUnik;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 
@@ -219,4 +221,58 @@ it('tidak mengirim notifikasi kalau pengumuman ditarik jadi draft sebelum antrea
     (new KirimNotifikasiPengumuman($pengumuman->id))->handle(app(PengumumanService::class));
 
     Notification::assertNothingSent();
+});
+
+it('mencabut pengumuman dari website saat targetnya dipersempit tanpa mengirim is_publik', function () {
+    $pengumuman = pengumumanUntuk($this->kepsek, TargetPengumuman::Semua, ['is_publik' => true, 'published_at' => now()]);
+    $this->getJson("/api/v1/public/pengumuman/{$pengumuman->slug}")->assertOk();
+
+    $this->actingAs($this->kepsek)->putJson("/api/v1/pengumuman/{$pengumuman->id}", ['judul' => 'Rapat guru', 'isi' => '<p>Internal.</p>', 'target' => 'guru', 'publish' => true])
+        ->assertOk()
+        ->assertJsonPath('data.is_publik', false);
+    $this->getJson("/api/v1/public/pengumuman/{$pengumuman->slug}")->assertNotFound();
+});
+
+it('mempertahankan is_publik kalau target tetap semua dan is_publik tidak dikirim', function () {
+    $pengumuman = pengumumanUntuk($this->kepsek, TargetPengumuman::Semua, ['is_publik' => true, 'published_at' => now()]);
+
+    $this->actingAs($this->kepsek)->putJson("/api/v1/pengumuman/{$pengumuman->id}", ['judul' => 'Libur', 'isi' => '<p>Libur.</p>', 'target' => 'semua', 'publish' => true])
+        ->assertOk()
+        ->assertJsonPath('data.is_publik', true);
+});
+
+it('mencabut pengumuman website milik guru yang izinnya sudah dicabut begitu ia mengubahnya', function () {
+    $pengumuman = pengumumanUntuk($this->buAini->user, TargetPengumuman::Semua, ['is_publik' => true, 'published_at' => now()]);
+    $isi = ['judul' => 'Diganti', 'isi' => '<p>Isi baru.</p>', 'publish' => true];
+
+    $this->actingAs($this->buAini->user)->putJson("/api/v1/pengumuman/{$pengumuman->id}", [...$isi, 'target' => 'semua'])->assertStatus(422);
+    $this->putJson("/api/v1/pengumuman/{$pengumuman->id}", [...$isi, 'target' => 'kelas', 'kelas_ids' => [$this->kelasA1->id]])->assertOk();
+    $this->getJson("/api/v1/public/pengumuman/{$pengumuman->slug}")->assertNotFound();
+});
+
+it('tidak menampilkan pengumuman terbatas di website walau is_publik lamanya masih tersimpan', function () {
+    $pengumuman = pengumumanUntuk($this->kepsek, TargetPengumuman::Kelas, ['is_publik' => true, 'published_at' => now(), 'lampiran_path' => 'pengumuman/x.pdf']);
+
+    $this->getJson('/api/v1/public/pengumuman')->assertJsonCount(0, 'data');
+    $this->getJson("/api/v1/public/pengumuman/{$pengumuman->slug}")->assertNotFound();
+    $this->getJson("/api/v1/public/pengumuman/{$pengumuman->slug}/lampiran")->assertNotFound();
+});
+
+it('menutup pengumuman kelas untuk wali yang anaknya lulus atau keluar, tetapi tidak untuk yang naik kelas', function (StatusKelasMurid $status, bool $terlihat) {
+    $pengumuman = pengumumanUntuk($this->buAini->user, TargetPengumuman::Kelas, ['published_at' => now()]);
+    $pengumuman->kelas()->attach($this->kelasA1);
+    $this->kelasA1->kelasMurid()->where('murid_id', $this->aisyah->id)->update(['status' => $status]);
+
+    $this->actingAs($this->ibuAisyah->user)->getJson("/api/v1/pengumuman/{$pengumuman->id}")->assertStatus($terlihat ? 200 : 404);
+})->with([
+    'aktif' => [StatusKelasMurid::Aktif, true],
+    'naik' => [StatusKelasMurid::Naik, true],
+    'lulus' => [StatusKelasMurid::Lulus, false],
+    'keluar' => [StatusKelasMurid::Keluar, false],
+]);
+
+it('mencoba paling banyak 20 slug berurutan sebelum memakai akhiran acak', function () {
+    Pengumuman::factory()->count(20)->sequence(fn ($urut) => ['slug' => $urut->index === 0 ? 'libur' : 'libur-'.($urut->index + 1)])->create();
+
+    expect(SlugUnik::dari(Pengumuman::query(), 'Libur', 'pengumuman'))->toMatch('/^libur-[a-z0-9]{8}$/');
 });

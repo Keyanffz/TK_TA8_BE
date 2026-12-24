@@ -13,7 +13,9 @@ use App\Models\Tagihan;
 use App\Models\TahunAjaran;
 use App\Models\WaliMurid;
 use App\Notifications\TagihanBaruNotification;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Spatie\Activitylog\Models\Activity;
 
@@ -213,4 +215,18 @@ it('hanya Kepala Sekolah yang bisa mengaktifkan kembali tagihan', function () {
 
     $this->actingAs($this->bendahara)->postJson("/api/v1/tagihan/{$tagihan->id}/aktifkan")->assertForbidden();
     $this->actingAs($this->ibuAisyah->user)->postJson("/api/v1/tagihan/{$tagihan->id}/aktifkan")->assertForbidden();
+});
+
+it('tidak membuat tagihan sekali bayar dobel saat tagihan yang sama dibuat bersamaan', function () {
+    $sudah = false;
+    Event::listen(TransactionBeginning::class, function () use (&$sudah): void {
+        if (! $sudah) {
+            $sudah = true;
+            Tagihan::factory()->for($this->aisyah)->for($this->seragam)->create(['periode' => null, 'kode' => 'INV-202610-00001']);
+        }
+    });
+
+    $this->actingAs($this->bendahara)->postJson('/api/v1/tagihan', ['jenis_tagihan_id' => $this->seragam->id, 'murid_ids' => [$this->aisyah->id], 'jatuh_tempo' => '2026-10-20'])
+        ->assertCreated()
+        ->assertJsonPath('data', ['dibuat' => 0, 'dilewati' => 1]);
 });

@@ -3,13 +3,13 @@
 namespace App\Services;
 
 use App\Exceptions\LayananTidakTersediaException;
+use App\Models\User;
 use DomainException;
 use Firebase\JWT\JWK;
 use Firebase\JWT\JWT;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
 use UnexpectedValueException;
 
 /**
@@ -66,7 +66,7 @@ class GoogleIdTokenVerifier
 
         return [
             'sub' => (string) $klaim->sub,
-            'email' => Str::lower((string) $klaim->email),
+            'email' => User::normalkanEmail((string) $klaim->email),
             'email_verified' => ($klaim->email_verified ?? false) === true,
         ];
     }

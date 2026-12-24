@@ -1,7 +1,9 @@
 <?php
 
 use App\Enums\Hubungan;
+use App\Enums\StatusPendaftaran;
 use App\Models\Murid;
+use App\Models\Pendaftaran;
 use App\Models\WaliMurid;
 use Spatie\Activitylog\Models\Activity;
 
@@ -166,4 +168,21 @@ it('hanya Kepala Sekolah yang bisa menautkan wali', function () {
 
     $this->actingAs(buatGuru()->user)->postJson("/api/v1/murid/{$murid->id}/wali", ['wali_murid_id' => $wali->id, 'hubungan' => 'ibu'])->assertForbidden();
     $this->actingAs($wali->user)->postJson("/api/v1/murid/{$murid->id}/wali", ['wali_murid_id' => $wali->id, 'hubungan' => 'ibu'])->assertForbidden();
+});
+
+it('menutup pendaftaran PPDB anak itu dari wali yang dilepas', function () {
+    $murid = Murid::factory()->create(['nis' => 'TA20260044']);
+    $wali = WaliMurid::factory()->create();
+    $murid->waliMurid()->attach($wali, ['hubungan' => Hubungan::Ayah, 'is_kontak_utama' => true]);
+    $pendaftaran = Pendaftaran::factory()->create(['wali_murid_id' => $wali->id, 'murid_id' => $murid->id, 'status' => StatusPendaftaran::Diterima]);
+    $lain = Pendaftaran::factory()->create(['wali_murid_id' => $wali->id]);
+
+    $this->actingAs($wali->user)->getJson("/api/v1/pendaftaran/{$pendaftaran->id}")->assertOk();
+    $this->actingAs($this->kepsek)->deleteJson("/api/v1/murid/{$murid->id}/wali/{$wali->id}")->assertOk();
+
+    $this->actingAs($wali->user)->getJson("/api/v1/pendaftaran/{$pendaftaran->id}")->assertNotFound();
+    $this->actingAs($wali->user)->getJson("/api/v1/pendaftaran/{$lain->id}")->assertOk();
+
+    $this->actingAs($this->kepsek)->postJson("/api/v1/murid/{$murid->id}/wali", ['wali_murid_id' => $wali->id, 'hubungan' => 'ayah'])->assertSuccessful();
+    $this->actingAs($wali->user)->getJson("/api/v1/pendaftaran/{$pendaftaran->id}")->assertOk();
 });

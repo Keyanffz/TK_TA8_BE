@@ -6,6 +6,7 @@ use App\Enums\Agama;
 use App\Enums\Hubungan;
 use App\Enums\JenisKelamin;
 use App\Enums\Tingkat;
+use App\Http\Requests\Concerns\MembatasiDaftarIsian;
 use App\Http\Requests\Concerns\MemeriksaFormulirMurid;
 use App\Support\FormulirMurid;
 use App\Support\KelengkapanFormulir;
@@ -22,6 +23,7 @@ use Illuminate\Validation\Validator;
  */
 class BuatPendaftaranRequest extends FormRequest
 {
+    use MembatasiDaftarIsian;
     use MemeriksaFormulirMurid;
 
     /**

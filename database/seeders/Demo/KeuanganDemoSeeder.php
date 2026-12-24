@@ -2,7 +2,9 @@
 
 namespace Database\Seeders\Demo;
 
+use App\Enums\LevelIzin;
 use App\Enums\MetodeBayar;
+use App\Enums\ModulIzin;
 use App\Enums\PeriodeTagihan;
 use App\Enums\Role;
 use App\Enums\StatusPembayaran;
@@ -18,6 +20,7 @@ use App\Models\User;
 use App\Services\PembayaranService;
 use App\Services\TagihanService;
 use App\Support\NomorUrut;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -44,7 +47,7 @@ class KeuanganDemoSeeder extends Seeder
     {
         $tahunAjaran = TahunAjaran::query()->aktif()->firstOrFail();
         $kepalaSekolah = User::query()->where('role', Role::SuperAdmin)->firstOrFail();
-        $bendahara = User::query()->where('role', Role::Guru)->petugasKeuanganAktif()->firstOrFail();
+        $bendahara = User::query()->whereHas('guru.izin', fn (Builder $izin) => $izin->where('modul', ModulIzin::Keuangan)->where('level', LevelIzin::Kelola))->firstOrFail();
         $this->petugasKeuangan = [$kepalaSekolah->id, $bendahara->id];
 
         $spp = JenisTagihan::query()->create([

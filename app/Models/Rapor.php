@@ -40,7 +40,7 @@ class Rapor extends Model
 
     /**
      * Kepala Sekolah: semua. Guru: rapor kelas yang diampu pada tahun ajaran aktif.
-     * Wali murid: rapor anaknya yang sudah terbit (B4).
+     * Wali murid tidak membuka rapor di aplikasi (B4), jadi tidak ada yang terlihat.
      *
      * @param  Builder<self>  $query
      */

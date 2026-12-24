@@ -16,8 +16,8 @@ class GantiPasswordRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'current_password' => ['required', 'current_password:sanctum'],
-            'password' => ['required', 'confirmed', 'different:current_password', Password::defaults(), Rule::notIn($this->passwordAwalAnak())],
+            'current_password' => ['bail', 'required', 'string', 'current_password:sanctum'],
+            'password' => ['required', 'string', 'confirmed', 'different:current_password', Password::defaults(), Rule::notIn($this->passwordAwalAnak())],
         ];
     }
 

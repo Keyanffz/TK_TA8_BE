@@ -51,7 +51,7 @@ class Tagihan extends Model
             return;
         }
 
-        $query->whereHas('murid', fn (Builder $murid) => $murid->visibleTo($user));
+        $query->whereHas('murid', fn (Builder $murid) => $murid->withoutTrashed()->visibleTo($user));
     }
 
     /**
@@ -92,11 +92,13 @@ class Tagihan extends Model
     }
 
     /**
+     * Termasuk murid yang sudah dihapus, supaya data keuangan lamanya tetap bisa ditampilkan dan diekspor.
+     *
      * @return BelongsTo<Murid, $this>
      */
     public function murid(): BelongsTo
     {
-        return $this->belongsTo(Murid::class);
+        return $this->belongsTo(Murid::class)->withTrashed();
     }
 
     /**

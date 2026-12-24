@@ -28,7 +28,7 @@ class AbsenRequest extends FormRequest
             'jenis' => ['required', Rule::enum(JenisAbsensi::class)],
             /** Hanya untuk absen masuk: `izin` atau `sakit`. Kosong untuk absen masuk biasa (hadir atau terlambat dari jam server). */
             'status' => ['nullable', 'prohibited_if:jenis,pulang', Rule::enum(StatusAbsensi::class)->only([StatusAbsensi::Izin, StatusAbsensi::Sakit])],
-            /** Wajib kecuali izin atau sakit. */
+            /** Lokasi menurut perangkat peserta; server hanya menghitung jaraknya. Wajib kecuali izin atau sakit. */
             'latitude' => ['required_unless:status,izin,sakit', 'numeric', 'between:-90,90'],
             /** Wajib kecuali izin atau sakit. */
             'longitude' => ['required_unless:status,izin,sakit', 'numeric', 'between:-180,180'],
@@ -37,7 +37,7 @@ class AbsenRequest extends FormRequest
             /** Alasan dari peserta. Wajib untuk izin atau sakit. */
             'keterangan' => ['required_if:status,izin,sakit', 'nullable', 'string', 'max:500'],
             /** Swafoto, atau foto surat izin/keterangan sakit. jpeg, png, atau webp, maksimal 2 MB. */
-            'foto' => ['required', 'image', 'mimes:'.implode(',', MediaService::EKSTENSI_GAMBAR), 'max:'.self::UKURAN_MAKSIMAL_FOTO_KB],
+            'foto' => ['required', ...MediaService::aturanGambar(self::UKURAN_MAKSIMAL_FOTO_KB)],
         ];
     }
 
@@ -93,7 +93,7 @@ class AbsenRequest extends FormRequest
 
     public function foto(): UploadedFile
     {
-        $file = $this->file('foto');
+        $file = $this->validated('foto');
 
         return $file instanceof UploadedFile ? $file : throw new LogicException('Foto sudah divalidasi wajib ada.');
     }

@@ -48,6 +48,7 @@ class Murid extends Model
             'tahun_lulus' => 'integer',
             ...FormulirMurid::CAST_ANAK,
             'data_lengkap' => 'boolean',
+            'tautan_wali_dikunci' => 'boolean',
             'kk_diterima_at' => 'datetime',
             'akta_diterima_at' => 'datetime',
         ];
@@ -60,6 +61,15 @@ class Murid extends Model
     {
         $this->load('orangTua');
         $this->forceFill(['data_lengkap' => KelengkapanFormulir::untukMurid($this) === []])->save();
+    }
+
+    /**
+     * Setelah ini wali lain tidak bisa menautkan diri lewat `POST /wali/tambah-anak`; tautan baru hanya dibuat Kepala
+     * Sekolah lewat `POST /murid/{id}/wali`.
+     */
+    public function kunciTautanWali(): void
+    {
+        $this->forceFill(['tautan_wali_dikunci' => true])->save();
     }
 
     /**
@@ -113,9 +123,12 @@ class Murid extends Model
     }
 
     /**
+     * `$denganNisn` hanya untuk daftar yang menampilkan NISN. Di daftar lain, murid yang muncul untuk sepotong angka memberi
+     * tahu isi NISN-nya.
+     *
      * @param  Builder<self>  $query
      */
-    public function scopeCari(Builder $query, ?string $kata): void
+    public function scopeCari(Builder $query, ?string $kata, bool $denganNisn = false): void
     {
         if ($kata === null) {
             return;
@@ -125,7 +138,7 @@ class Murid extends Model
             ->where('nama_lengkap', 'like', "%{$kata}%")
             ->orWhere('nama_panggilan', 'like', "%{$kata}%")
             ->orWhere('nis', 'like', "%{$kata}%")
-            ->orWhere('nisn', 'like', "%{$kata}%"));
+            ->when($denganNisn, fn (Builder $murid) => $murid->orWhere('nisn', 'like', "%{$kata}%")));
     }
 
     /**

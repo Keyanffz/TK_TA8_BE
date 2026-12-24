@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Rules\BatasPiksel;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
@@ -12,6 +13,7 @@ use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\Encoders\JpegEncoder;
 use Intervention\Image\ImageManager;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 /**
  * Penyimpanan file dan URL-nya (B5). File private (foto anak, bukti bayar, lampiran pengumuman) disajikan lewat
@@ -56,19 +58,19 @@ class MediaService
     /**
      * Aturan validasi unggahan gambar (B5), dipakai semua FormRequest yang menerima gambar.
      *
-     * @return list<string>
+     * @return list<string|BatasPiksel>
      */
-    public static function aturanGambar(): array
+    public static function aturanGambar(int $maksimalKb = self::UKURAN_MAKSIMAL_KB): array
     {
-        return ['image', 'mimes:'.implode(',', self::EKSTENSI_GAMBAR), 'max:'.self::UKURAN_MAKSIMAL_KB];
+        return ['image', 'mimes:'.implode(',', self::EKSTENSI_GAMBAR), "max:{$maksimalKb}", new BatasPiksel];
     }
 
     /**
-     * @return list<string>
+     * @return list<string|BatasPiksel>
      */
     public static function aturanDokumen(): array
     {
-        return ['file', 'mimes:'.implode(',', self::EKSTENSI_DOKUMEN), 'max:'.self::UKURAN_MAKSIMAL_KB];
+        return ['file', 'mimes:'.implode(',', self::EKSTENSI_DOKUMEN), 'max:'.self::UKURAN_MAKSIMAL_KB, new BatasPiksel];
     }
 
     /**
@@ -98,6 +100,28 @@ class MediaService
         Storage::disk($disk)->put($path, (string) $gambar);
 
         return $path;
+    }
+
+    /**
+     * Menyimpan gambar lalu menjalankan `$simpan` dengan path-nya (null kalau tidak ada gambar). Kalau `$simpan` gagal,
+     * file yang baru disimpan dihapus lagi supaya tidak ada foto tanpa pemilik.
+     *
+     * @template THasil
+     *
+     * @param  callable(?string): THasil  $simpan
+     * @return THasil
+     */
+    public function denganGambar(?UploadedFile $file, string $disk, string $folder, callable $simpan): mixed
+    {
+        $path = $file === null ? null : $this->simpanGambar($file, $disk, $folder);
+
+        try {
+            return $simpan($path);
+        } catch (Throwable $e) {
+            $this->hapus($path, $disk);
+
+            throw $e;
+        }
     }
 
     public function hapus(?string $path, string $disk): void

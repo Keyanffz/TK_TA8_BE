@@ -35,6 +35,9 @@ class PengaturanService
 {
     public const KUNCI_CACHE = 'pengaturan.semua';
 
+    /** Website memasang alamat ini di iframe, jadi hanya halaman Google Maps yang boleh. */
+    private const POLA_SEMATAN_PETA = '#^https://(www\.google\.com|www\.google\.co\.id|maps\.google\.com)/maps[/?]#';
+
     public const FOLDER_GAMBAR = 'pengaturan';
 
     /** Gambar yang belum dipakai pengaturan dibiarkan selama ini, karena form CMS yang mengunggahnya mungkin masih terbuka. */
@@ -250,8 +253,8 @@ class PengaturanService
             'profil.npsn' => ['nullable', 'string', 'regex:/^[0-9]{8}$/'],
             'profil.alamat' => ['nullable', 'string', 'max:500'],
             'profil.telepon' => ['nullable', 'string', 'max:30'],
-            'profil.email' => ['nullable', 'email', 'max:255'],
-            'profil.maps_embed_url' => ['nullable', 'url:https', 'max:2000'],
+            'profil.email' => ['bail', 'nullable', 'string', 'max:254', 'email'],
+            'profil.maps_embed_url' => ['nullable', 'url:https', 'max:2000', 'regex:'.self::POLA_SEMATAN_PETA],
             'profil.logo' => $gambar,
             'profil.visi' => ['nullable', 'string', 'max:1000'],
             'profil.misi' => $daftar,
@@ -379,8 +382,10 @@ class PengaturanService
         $aturanDipakai = [];
         foreach ($items as $kunci => $nilai) {
             data_set($data, $kunci, $nilai);
+            // Laravel menjalankan aturan per isian walau daftarnya sudah melebihi `max`.
+            $berlebih = is_array($nilai) && count($nilai) > self::MAKSIMAL_TANGGAL_LIBUR;
             foreach ($aturan as $pola => $satu) {
-                if ($pola === $kunci || str_starts_with($pola, $kunci.'.')) {
+                if ($pola === $kunci || (! $berlebih && str_starts_with($pola, $kunci.'.'))) {
                     $aturanDipakai[$pola] = $satu;
                 }
             }
@@ -391,14 +396,14 @@ class PengaturanService
 
     /**
      * Pesan bawaan `date_format` menyebut format mesin ("H:i", "Y-m-d"), jadi kolom jam dan tanggal diberi pesan
-     * dengan contoh isian.
+     * dengan contoh isian. Alamat peta diberi pesan cara mendapatkannya.
      *
      * @param  array<string, mixed>  $aturan
      * @return array<string, string>
      */
     private function pesanFormat(array $aturan): array
     {
-        $pesan = [];
+        $pesan = ['profil.maps_embed_url.regex' => 'Pakai alamat sematan dari Google Maps: Bagikan, Sematkan peta, lalu salin alamat di dalam src="…".'];
         foreach ($aturan as $pola => $satu) {
             if (is_array($satu) && in_array('date_format:H:i', $satu, true)) {
                 $pesan["{$pola}.date_format"] = 'Isi jam dengan format JJ:MM, misalnya 07:15.';
