@@ -19,6 +19,11 @@ return [
         'client_id' => env('GOOGLE_CLIENT_ID'),
     ],
 
+    'fcm' => [
+        // Lokasi file JSON akun layanan Firebase di server, di luar repo. Kosong berarti push ke aplikasi mobile mati.
+        'kredensial' => env('FCM_KREDENSIAL'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],
