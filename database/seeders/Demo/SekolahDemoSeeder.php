@@ -14,7 +14,6 @@ use App\Models\TahunAjaran;
 use App\Models\User;
 use App\Models\WaliMurid;
 use App\Services\WaliMuridService;
-use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
 /**
@@ -22,13 +21,10 @@ use Illuminate\Support\Facades\Hash;
  * izin modul lewat preset: Siti Rahmawati sebagai Bendahara, Rina Kusumawati sebagai Admin Website.
  * 10 keluarga punya dua anak, 3 keluarga menautkan ayah dan ibu, 9 keluarga belum pernah login (password awal).
  */
-class SekolahDemoSeeder extends Seeder
+class SekolahDemoSeeder extends SeederDemo
 {
     /** Password akun wali demo yang sudah mengganti password awalnya. */
     public const PASSWORD_WALI = 'wali2026';
-
-    /** Tanggal lahir murid terakhir di TK B2, supaya password awal akun wali yang belum dipakai bisa ditulis di dokumentasi. */
-    public const TANGGAL_LAHIR_AKUN_BELUM_DIPAKAI = '2021-11-05';
 
     private const GURU = [
         ['Siti Rahmawati, S.Pd.', 'siti.rahmawati', PresetIzin::Bendahara],
@@ -170,7 +166,6 @@ class SekolahDemoSeeder extends Seeder
     {
         $kepalaSekolah = User::query()->where('role', Role::SuperAdmin)->firstOrFail();
         $waliMuridService = app(WaliMuridService::class);
-        $murid['B'][count($murid['B']) - 1]->update(['tanggal_lahir' => self::TANGGAL_LAHIR_AKUN_BELUM_DIPAKAI]);
 
         $akun = [];
         foreach ([...$murid['A'], ...$murid['B']] as $satuMurid) {

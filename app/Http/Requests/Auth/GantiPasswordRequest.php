@@ -17,7 +17,7 @@ class GantiPasswordRequest extends FormRequest
     {
         return [
             'current_password' => ['bail', 'required', 'string', 'current_password:sanctum'],
-            'password' => ['required', 'string', 'confirmed', 'different:current_password', Password::defaults(), Rule::notIn($this->passwordAwalAnak())],
+            'password' => ['required', 'string', 'confirmed', 'different:current_password', Password::defaults(), Rule::notIn($this->passwordMudahDitebak())],
         ];
     }
 
@@ -27,16 +27,16 @@ class GantiPasswordRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'password.not_in' => 'Password baru tidak boleh sama dengan tanggal lahir anak.',
+            'password.not_in' => 'Password baru tidak boleh sama dengan tanggal lahir anak atau password awal.',
         ];
     }
 
     /**
-     * Password awal wali (tanggal lahir setiap anak yang tertaut) mudah ditebak, jadi tidak boleh dipakai lagi.
+     * Tanggal lahir setiap anak yang tertaut diketahui orang lain, dan password awalnya tertulis di kartu akun.
      *
      * @return list<string>
      */
-    private function passwordAwalAnak(): array
+    private function passwordMudahDitebak(): array
     {
         /** @var User $user */
         $user = $this->user();
@@ -45,6 +45,6 @@ class GantiPasswordRequest extends FormRequest
             return [];
         }
 
-        return $user->waliMurid->murid()->get()->map(fn (Murid $anak): string => $anak->passwordAwalWali())->values()->all();
+        return $user->waliMurid->murid()->get()->flatMap(fn (Murid $anak): array => [$anak->tanggal_lahir->format('dmY'), $anak->passwordAwalWali()])->values()->all();
     }
 }

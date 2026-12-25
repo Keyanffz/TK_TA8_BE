@@ -60,7 +60,7 @@ Uji seluruh langkah ini dulu di VM `debian-lab`, baru di VPS. Instalasi lama (ko
    ```
 
 3. Tarik kode kedua repo (`git pull` di `/var/www/tk/be` dan `/var/www/tk/fe`). Buat `deploy/.env` dengan `install -m 600 .env.example .env`, supaya hanya user deploy yang bisa membacanya (periksa dengan `stat -c '%a %U' .env`, harus `600`). `SUPERADMIN_PASSWORD` tidak perlu diisi karena akunnya sudah ada di database:
-   - `APP_KEY`, `MAIL_*`, `GOOGLE_CLIENT_ID`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` disalin dari `/var/www/tk/be/.env`. `APP_KEY` harus sama; kalau berganti, data terenkripsi lama tidak terbaca.
+   - `APP_KEY`, `MAIL_*`, `GOOGLE_CLIENT_ID`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` disalin dari `/var/www/tk/be/.env`. `APP_KEY` harus sama; kalau berganti, data terenkripsi lama tidak terbaca dan password awal di kartu akun wali berubah.
    - `TRUSTED_PROXIES` = nilai lama ditambah `172.16.0.0/12`: request dari Nginx host masuk ke container lewat gateway jaringan Docker.
    - `BE_API_URL` dari `/var/www/tk/fe/.env.production`; `GOOGLE_CLIENT_ID` yang sama dipakai FE.
    - `FE_DIR=../../fe`.

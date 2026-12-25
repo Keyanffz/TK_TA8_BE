@@ -26,7 +26,7 @@ function tokenStaff(TestCase $test, User $user): string
     if ($user->role === Role::Guru) {
         palsukanGoogle($test);
 
-        return $test->postJson('/api/v1/auth/staff/google', ['credential' => idTokenGoogle(['email' => $user->email])])
+        return $test->postJson('/api/v1/auth/staff/google', ['credential' => idTokenGoogle(['email' => $user->email, 'hd' => 'tkta8.test'])])
             ->assertOk()
             ->json('data.token');
     }

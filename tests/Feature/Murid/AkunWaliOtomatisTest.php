@@ -40,7 +40,7 @@ function muridDenganNis(object $test, User $kepsek, string $nis = 'TA20260001'):
     return Murid::query()->findOrFail($id);
 }
 
-it('membuat akun wali dengan username NIS dan password tanggal lahir saat Kepala Sekolah mengisi NIS', function () {
+it('membuat akun wali dengan username NIS dan password kode kartu akun saat Kepala Sekolah mengisi NIS', function () {
     $id = $this->actingAs($this->kepsek)->postJson('/api/v1/murid', dataMuridBaru())->json('data.id');
 
     $response = $this->actingAs($this->kepsek)->patchJson("/api/v1/murid/{$id}/nis", ['nis' => 'ta 2026 0001'])
@@ -59,7 +59,7 @@ it('membuat akun wali dengan username NIS dan password tanggal lahir saat Kepala
         ->and($user->status)->toBe(StatusAkun::Aktif)
         ->and($user->email)->toBeNull()
         ->and($user->wajib_ganti_password)->toBeTrue()
-        ->and(Hash::check('05112021', (string) $user->password))->toBeTrue()
+        ->and(Hash::check(Murid::query()->findOrFail($id)->passwordAwalWali(), (string) $user->password))->toBeTrue()
         ->and($user->waliMurid?->profil_lengkap)->toBeFalse();
 
     $log = Activity::query()->where('log_name', 'akun')->where('event', 'dibuat')->sole();
@@ -67,7 +67,7 @@ it('membuat akun wali dengan username NIS dan password tanggal lahir saat Kepala
         ->and($log->subject_id)->toBe($user->id)
         ->and($log->properties->all())->toBe(['murid_id' => $response->json('data.id'), 'username' => $nis]);
 
-    $this->postJson('/api/v1/auth/wali/login', ['username' => $nis, 'password' => '05112021'])
+    $this->postJson('/api/v1/auth/wali/login', ['username' => $nis, 'password' => Murid::query()->findOrFail($id)->passwordAwalWali()])
         ->assertOk()
         ->assertJsonPath('data.user.wajib_ganti_password', true)
         ->assertJsonPath('data.user.wali_murid.anak.0.nama_panggilan', 'Raka');
@@ -108,59 +108,41 @@ it('tidak menyentuh akun wali yang sudah dipakai saat murid dihapus', function (
     expect($wali->user->fresh()?->status)->toBe(StatusAkun::Aktif);
 });
 
-function ubahTanggalLahir(object $test, User $kepsek, Murid $murid, string $tanggalLahir): void
-{
-    $test->actingAs($kepsek)->putJson("/api/v1/murid/{$murid->id}", dataMuridBaru(['tanggal_lahir' => $tanggalLahir]))->assertOk();
-}
+it('membuat password awal yang tetap per murid, berbeda antarmurid, dan bukan tanggal lahir', function () {
+    [$raka, $salma] = Murid::factory()->count(2)->create(['tanggal_lahir' => '2021-11-05']);
+    $kode = $raka->passwordAwalWali();
 
-it('mengganti password awal akun otomatis yang belum dipakai saat tanggal lahir murid dikoreksi', function () {
-    $nis = 'TA20260001';
-    $murid = muridDenganNis($this, $this->kepsek, $nis);
-    $akun = User::query()->where('username', $nis)->sole();
+    expect($kode)->toMatch('/^[bcdfghjkmnpqrstvwxyz2-9]{8}$/')
+        ->and($raka->fresh()?->passwordAwalWali())->toBe($kode)
+        ->and($salma->passwordAwalWali())->not->toBe($kode);
 
-    ubahTanggalLahir($this, $this->kepsek, $murid, '2021-12-06');
-
-    $akun->refresh();
-    expect(Hash::check('06122021', (string) $akun->password))->toBeTrue()
-        ->and(Hash::check('05112021', (string) $akun->password))->toBeFalse()
-        ->and($akun->wajib_ganti_password)->toBeTrue();
-
-    $log = Activity::query()->where('log_name', 'akun')->where('event', 'password_disesuaikan')->sole();
-    expect($log->causer_id)->toBe($this->kepsek->id)
-        ->and($log->subject_id)->toBe($akun->id)
-        ->and($log->properties->all())->toBe(['murid_id' => $murid->id]);
-
-    $this->postJson('/api/v1/auth/wali/login', ['username' => $nis, 'password' => '06122021'])->assertOk();
+    config(['app.key' => 'base64:'.base64_encode(random_bytes(32))]);
+    expect($raka->passwordAwalWali())->not->toBe($kode);
 });
 
-it('tidak mengubah password akun yang sudah dipakai saat tanggal lahir murid dikoreksi', function () {
-    $nis = 'TA20260001';
-    $murid = muridDenganNis($this, $this->kepsek, $nis);
-    $akun = User::query()->where('username', $nis)->sole();
-    $akun->update(['password' => 'rakaCeria21', 'wajib_ganti_password' => false]);
+it('tidak mengubah password akun wali saat tanggal lahir murid dikoreksi', function () {
+    $murid = muridDenganNis($this, $this->kepsek);
 
-    ubahTanggalLahir($this, $this->kepsek, $murid, '2021-12-06');
+    $this->actingAs($this->kepsek)->putJson("/api/v1/murid/{$murid->id}", dataMuridBaru(['tanggal_lahir' => '2021-12-06']))->assertOk();
 
-    expect(Hash::check('rakaCeria21', (string) $akun->fresh()?->password))->toBeTrue();
+    $this->postJson('/api/v1/auth/wali/login', ['username' => 'TA20260001', 'password' => $murid->passwordAwalWali()])->assertOk();
+    $this->postJson('/api/v1/auth/wali/login', ['username' => 'TA20260001', 'password' => '06122021'])->assertStatus(422);
 });
 
-it('tidak mengubah password akun keluarga yang direset dan tertaut ke anak lain', function () {
-    $nis = 'TA20260001';
-    $murid = muridDenganNis($this, $this->kepsek, $nis);
-    $akun = User::query()->with('waliMurid')->where('username', $nis)->sole();
-    $akun->waliMurid?->murid()->attach(Murid::factory()->create(), ['hubungan' => Hubungan::Ibu, 'is_kontak_utama' => true]);
+it('memindahkan akun lama yang belum mengganti password awalnya ke kode kartu akun', function () {
+    $murid = muridDenganNis($this, $this->kepsek);
+    $belum = User::query()->where('username', 'TA20260001')->sole();
+    $belum->update(['password' => '05112021']);
+    $sudah = User::factory()->waliMurid()->create(['password' => 'rakaCeria21']);
+    WaliMurid::factory()->for($sudah)->create()->murid()->attach($murid, ['hubungan' => Hubungan::Ayah, 'is_kontak_utama' => false]);
+    $dilepas = WaliMurid::factory()->for(User::factory()->waliMurid()->wajibGantiPassword()->state(['password' => null]))->create();
+    $migrasi = require database_path('migrations/2026_12_25_100000_ganti_password_awal_wali_ke_kode_kartu.php');
 
-    ubahTanggalLahir($this, $this->kepsek, $murid, '2021-12-06');
+    $migrasi->up();
+    expect(Hash::check($murid->passwordAwalWali(), (string) $belum->fresh()?->password))->toBeTrue()
+        ->and(Hash::check('rakaCeria21', (string) $sudah->fresh()?->password))->toBeTrue()
+        ->and($dilepas->user->fresh()?->password)->toBeNull();
 
-    expect(Hash::check('05112021', (string) $akun->fresh()?->password))->toBeTrue()
-        ->and(Activity::query()->where('event', 'password_disesuaikan')->exists())->toBeFalse();
-});
-
-it('tidak menyentuh password akun kalau tanggal lahir tidak berubah', function () {
-    $nis = 'TA20260001';
-    $murid = muridDenganNis($this, $this->kepsek, $nis);
-
-    ubahTanggalLahir($this, $this->kepsek, $murid, '2021-11-05');
-
-    expect(Activity::query()->where('event', 'password_disesuaikan')->exists())->toBeFalse();
+    $migrasi->down();
+    expect(Hash::check('05112021', (string) $belum->fresh()?->password))->toBeTrue();
 });

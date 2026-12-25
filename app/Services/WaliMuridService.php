@@ -23,8 +23,8 @@ class WaliMuridService
 
     /**
      * Akun wali untuk murid aktif yang belum tertaut ke wali mana pun, dibuat saat Kepala Sekolah mengisi NIS-nya
-     * (`NisMuridService::isi()`): username NIS murid, password awal tanggal lahir anak (DDMMYYYY) yang wajib diganti saat
-     * login pertama, dan nama kontak utama dari formulir (atau "Wali <nama panggilan>" kalau kosong) sampai wali
+     * (`NisMuridService::isi()`): username NIS murid, password awal kode di kartu akun (`Murid::passwordAwalWali()`) yang
+     * wajib diganti saat login pertama, dan nama kontak utama dari formulir (atau "Wali <nama panggilan>" kalau kosong) sampai wali
      * melengkapi profilnya. Wali ini menjadi kontak utama murid.
      * Pengisian NIS massal mengirim hash password awal yang sudah dibuat di luar transaksi (`$hashPasswordAwal`), karena
      * hashing ratusan password memakan waktu.
@@ -66,7 +66,7 @@ class WaliMuridService
         $murid = Murid::query()->where('nis', $nis)->first();
 
         // Anak yang tautannya dikunci dijawab sama walau tanggal lahirnya benar, supaya balasannya tidak memastikan tanggal
-        // lahir itu. Password awal akun wali yang baru direset adalah tanggal lahir anak.
+        // lahir itu.
         if ($murid === null || ! $murid->tanggal_lahir->isSameDay($tanggalLahir) || $this->terkunciUntuk($murid, $wali)) {
             throw ValidationException::withMessages(['nis' => [self::PESAN_NIS_TIDAK_COCOK]]);
         }
@@ -129,8 +129,8 @@ class WaliMuridService
 
     /**
      * Akun otomatis milik murid ini yang belum pernah dipakai (password awal belum diganti dan tidak tertaut ke
-     * anak lain) dinonaktifkan dan tautannya dilepas, supaya tidak ada akun menganggur dengan password yang
-     * mudah ditebak. Akun yang sudah dipakai tidak disentuh.
+     * anak lain) dinonaktifkan dan tautannya dilepas, supaya kartu akun yang tidak dipakai tidak bisa membuka data anak.
+     * Akun yang sudah dipakai tidak disentuh.
      */
     public function lepasAkunOtomatisBelumDipakai(Murid $murid, User $pelaku): ?WaliMurid
     {
@@ -143,7 +143,7 @@ class WaliMuridService
         DB::transaction(function () use ($murid, $wali, $pelaku): void {
             $murid->waliMurid()->detach($wali->id);
             // Tanpa password, login ke akun ini selalu dibalas sama; kalau tidak, balasan "akun nonaktif" membenarkan tebakan
-            // tanggal lahir anak.
+            // password awalnya.
             $wali->user->update(['status' => StatusAkun::Nonaktif, 'password' => null]);
             $wali->user->tokens()->delete();
 
@@ -188,41 +188,11 @@ class WaliMuridService
     }
 
     /**
-     * Setelah tanggal lahir murid dikoreksi, password awal akun otomatisnya yang belum pernah dipakai ikut diganti
-     * ke tanggal lahir baru, supaya kartu akun tetap berlaku. Akun yang sudah dipakai tidak disentuh.
-     */
-    public function sesuaikanPasswordAwal(Murid $murid, User $pelaku): ?WaliMurid
-    {
-        $wali = $this->akunOtomatisBelumDipakai($murid);
-
-        if ($wali === null) {
-            return null;
-        }
-
-        $disesuaikan = DB::transaction(function () use ($wali, $murid): bool {
-            // Wali bisa mengganti password-nya sendiri di saat yang sama; password baru itu tidak boleh tertimpa.
-            $akun = User::query()->lockForUpdate()->findOrFail($wali->user_id);
-
-            return $akun->wajib_ganti_password && $akun->forceFill(['password' => $murid->passwordAwalWali()])->save();
-        });
-
-        if (! $disesuaikan) {
-            return null;
-        }
-
-        activity('akun')->causedBy($pelaku)->performedOn($wali->user)->event('password_disesuaikan')
-            ->withProperties(['murid_id' => $murid->id])
-            ->log("Menyesuaikan password awal wali murid {$wali->user->username} dengan tanggal lahir baru {$murid->nama_lengkap}");
-
-        return $wali;
-    }
-
-    /**
-     * Mengembalikan password wali ke tanggal lahir anak yang dia jadi kontak utamanya, lalu mewajibkan ganti
+     * Mengembalikan password wali ke kode kartu akun anak yang dia jadi kontak utamanya, lalu mewajibkan ganti
      * password dan mencabut semua sesi. Kalau kontak utama untuk beberapa anak, dipakai anak yang NIS-nya menjadi
      * username, lalu anak yang paling awal tertaut. Status akun tidak diubah.
      *
-     * @return Murid anak yang tanggal lahirnya menjadi password
+     * @return Murid anak yang kode kartu akunnya menjadi password
      *
      * @throws BusinessRuleException
      */
@@ -237,7 +207,7 @@ class WaliMuridService
 
         DB::transaction(function () use ($wali, $acuan): void {
             // Wali bisa mengganti password awalnya sejak akun ini dimuat; tanpa memuat ulang, `wajib_ganti_password` tidak
-            // tertulis lagi dan password tanggal lahir berlaku tanpa kewajiban ganti.
+            // tertulis lagi dan password awal berlaku tanpa kewajiban ganti.
             $wali->setRelation('user', User::query()->lockForUpdate()->findOrFail($wali->user_id));
 
             if (! $wali->user->wajib_ganti_password) {
@@ -250,7 +220,7 @@ class WaliMuridService
 
         activity('akun')->causedBy($kepalaSekolah)->performedOn($wali->user)->event('password_direset')
             ->withProperties(['murid_id' => $acuan->id])
-            ->log("Mengembalikan password wali murid {$wali->user->name} ke tanggal lahir {$acuan->nama_lengkap}");
+            ->log("Mengembalikan password wali murid {$wali->user->name} ke kode kartu akun {$acuan->nama_lengkap}");
 
         return $acuan;
     }

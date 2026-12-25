@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\UbahStatusAkunRequest;
 use App\Http\Requests\WaliMurid\DaftarWaliMuridRequest;
 use App\Http\Requests\WaliMurid\PerbaruiWaliMuridRequest;
+use App\Http\Resources\ResetPasswordWaliResource;
 use App\Http\Resources\WaliMuridDetailResource;
 use App\Http\Resources\WaliMuridResource;
 use App\Models\User;
@@ -64,8 +65,9 @@ class WaliMuridController extends Controller
     }
 
     /**
-     * Mengembalikan password wali murid ke tanggal lahir anak (DDMMYYYY) yang dia jadi kontak utamanya. Wali wajib
-     * mengganti password saat login berikutnya dan semua sesi loginnya dicabut. Ditolak 422 `BUSINESS_RULE` kalau
+     * Mengembalikan password wali murid ke password awal di kartu akun anak yang dia jadi kontak utamanya (anak yang
+     * NIS-nya menjadi username didahulukan). `password_awal` untuk disampaikan ke wali; password ini wajib diganti saat
+     * login berikutnya, dan semua sesi loginnya dicabut. Ditolak 422 `BUSINESS_RULE` kalau
      * wali bukan kontak utama anak mana pun.
      */
     public function resetPassword(int $id, WaliMuridService $service, #[CurrentUser] User $kepalaSekolah): JsonResponse
@@ -74,8 +76,8 @@ class WaliMuridController extends Controller
         $anak = $service->resetPassword($waliMurid, $kepalaSekolah);
 
         return ApiResponse::success(
-            new WaliMuridResource($waliMurid),
-            "Password {$waliMurid->user->name} dikembalikan ke tanggal lahir {$anak->nama_panggilan} (DDMMYYYY) dan wajib diganti saat login berikutnya.",
+            new ResetPasswordWaliResource($waliMurid, $anak->passwordAwalWali()),
+            "Password {$waliMurid->user->name} dikembalikan ke password awal di kartu akun {$anak->nama_panggilan} dan wajib diganti saat login berikutnya.",
         );
     }
 

@@ -155,8 +155,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('login-google', fn (Request $request) => Limit::perMinute(self::BATAS_LOGIN_GOOGLE_PER_IP_PER_MENIT)
             ->by('ip:'.self::ip($request)));
 
-        // Password awal wali adalah tanggal lahir anak (hanya beberapa ratus kemungkinan). Hanya respons 422 (NIS atau
-        // password salah) yang dihitung, sehingga login yang berhasil tidak mengurangi jatah.
+        // Hanya respons 422 (NIS atau password salah) yang dihitung, sehingga login yang berhasil tidak mengurangi jatah.
         RateLimiter::for('login-wali', function (Request $request) {
             $akun = LoginWaliRequest::normalkanUsername(self::teks($request, 'username'));
             $lingkup = IpDikenal::lingkup("wali:{$akun}", self::ip($request));
@@ -166,7 +165,7 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(self::BATAS_LOGIN_WALI_PER_IP_PER_MENIT)->by('ip:'.self::ip($request)),
                 Limit::perHour(self::BATAS_GAGAL_LOGIN_WALI_PER_AKUN_PER_JAM)->by("gagal-jam:{$lingkup}")->after(self::gagal(...)),
                 Limit::perDay(self::BATAS_GAGAL_LOGIN_WALI_PER_AKUN_PER_HARI)->by("gagal-hari:{$lingkup}")->after(self::gagal(...)),
-                // Satu tanggal lahir yang dicoba ke banyak NIS tidak pernah menyentuh batas per akun. Wali yang pernah masuk dari
+                // Satu password yang dicoba ke banyak NIS tidak pernah menyentuh batas per akun. Wali yang pernah masuk dari
                 // IP ini tidak ikut terkunci oleh kegagalan orang lain di wifi yang sama.
                 ...(IpDikenal::dikenal("wali:{$akun}", $request->ip()) ? [] : [
                     Limit::perDay(self::BATAS_GAGAL_LOGIN_WALI_PER_IP_PER_HARI)->by('gagal-ip:'.self::ip($request))->after(self::gagal(...)),

@@ -289,7 +289,7 @@ it('hanya mengizinkan transisi status sesuai alur PPDB', function (StatusPendaft
 
 it('menampilkan pendaftaran milik wali sendiri dan semua pendaftaran ke Kepala Sekolah', function () {
     $milikSari = daftarPpdb($this, $this->ibuSari);
-    $lain = Pendaftaran::factory()->for($this->tujuan)->create();
+    $lain = Pendaftaran::factory()->for($this->tujuan)->create(['nama_lengkap' => 'Bima Saputra']);
 
     $this->actingAs($this->ibuSari->user)->getJson('/api/v1/pendaftaran')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $milikSari->id);
     $this->actingAs($this->ibuSari->user)->getJson("/api/v1/pendaftaran/{$lain->id}")->assertNotFound();
@@ -425,7 +425,7 @@ it('membuat akun wali untuk kontak utama pendaftar tanpa login saat Kepala Sekol
     Notification::assertSentTo($akun, PendaftaranDiprosesNotification::class, fn ($notifikasi) => $notifikasi->toDatabase($akun)['pesan']
         === 'Nadia (PPDB-2027-0001) diterima dan sudah tertaut ke akun Anda. Kelasnya akan diinformasikan sekolah.');
 
-    $this->postJson('/api/v1/auth/wali/login', ['username' => '2027001', 'password' => '14022023'])->assertOk();
+    $this->postJson('/api/v1/auth/wali/login', ['username' => '2027001', 'password' => $murid->passwordAwalWali()])->assertOk();
 });
 
 it('tidak mengirim notifikasi saat pendaftaran tanpa login ditolak', function () {

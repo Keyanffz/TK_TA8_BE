@@ -22,7 +22,6 @@ use App\Services\TagihanService;
 use App\Support\NomorUrut;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
 /**
@@ -30,7 +29,7 @@ use Illuminate\Support\Carbon;
  * sebagian besar lunas (ada yang lewat dua cicilan), sebagian terlambat, dan beberapa tagihan terlambat yang
  * baru dicicil. Semua pembayaran tunai dan dicatat petugas.
  */
-class KeuanganDemoSeeder extends Seeder
+class KeuanganDemoSeeder extends SeederDemo
 {
     private const NOMINAL_SPP = 150000;
 

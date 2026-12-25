@@ -12,14 +12,13 @@ use App\Models\Murid;
 use App\Models\Rapor;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
 /**
  * Kegiatan kelas berfoto untuk semua kelas, rapor semester 1 TK B1 dalam berbagai status,
  * dan beberapa draft rapor TK A1.
  */
-class AkademikDemoSeeder extends Seeder
+class AkademikDemoSeeder extends SeederDemo
 {
     private const KEGIATAN = [
         ['Tanaman', 'Menanam biji kacang hijau', 'Anak-anak menanam biji kacang hijau di gelas plastik bekas dan mengamati pertumbuhannya setiap pagi.'],

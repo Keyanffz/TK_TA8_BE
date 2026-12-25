@@ -98,13 +98,14 @@ class Kelas extends Model
     }
 
     /**
-     * Relasi yang ditampilkan `KelasResource` di detail kelas, termasuk daftar murid urut nama.
+     * Relasi yang ditampilkan `KelasResource` di detail kelas, termasuk daftar murid urut nama. Murid yang sudah pindah
+     * atau keluar hanya ikut untuk pengguna yang boleh membuka datanya (`Murid::dataMuridUntuk()`).
      */
-    public function muatDetail(): static
+    public function muatDetail(User $user): static
     {
         return $this->load([
             'tahunAjaran', 'waliKelas.user', 'guruPendamping.user',
-            'murid' => fn (BelongsToMany $murid) => $murid->orderBy('nama_lengkap'),
+            'murid' => fn (BelongsToMany $murid) => $murid->dataMuridUntuk($user)->orderBy('nama_lengkap'),
         ])->loadCount('muridAktif');
     }
 

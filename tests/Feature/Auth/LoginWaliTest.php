@@ -199,17 +199,20 @@ it('membuka semua fitur setelah wali mengganti password awal', function () {
     $this->withToken($token)->getJson('/api/v1/auth/me')->assertJsonPath('data.wajib_ganti_password', false);
 });
 
-it('menolak password baru yang sama dengan tanggal lahir salah satu anak', function () {
+it('menolak password baru yang sama dengan tanggal lahir atau password awal salah satu anak', function (Closure $baru) {
     $adik = Murid::factory()->create(['tanggal_lahir' => '2023-01-09']);
     $adik->waliMurid()->attach($this->wali, ['hubungan' => Hubungan::Wali, 'is_kontak_utama' => true]);
     $this->user->update(['password' => 'sementara12']);
 
     $response = $this->actingAs($this->user)->putJson('/api/v1/auth/password', [
         'current_password' => 'sementara12',
-        'password' => '09012023',
-        'password_confirmation' => '09012023',
+        'password' => $baru($adik),
+        'password_confirmation' => $baru($adik),
     ])->assertStatus(422);
 
-    expect($response->json('errors.password'))->toContain('Password baru tidak boleh sama dengan tanggal lahir anak.')
+    expect($response->json('errors.password'))->toContain('Password baru tidak boleh sama dengan tanggal lahir anak atau password awal.')
         ->and($this->user->fresh()?->wajib_ganti_password)->toBeTrue();
-});
+})->with([
+    'tanggal lahir' => [fn (Murid $anak) => '09012023'],
+    'password awal' => [fn (Murid $anak) => $anak->passwordAwalWali()],
+]);

@@ -12,13 +12,13 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * Akun wali otomatis Kirana (NIS TA20260007, lahir 15 Maret 2021) dan Kepala Sekolah dengan password.
+ * Akun wali otomatis Kirana (NIS TA20260007) dan Kepala Sekolah dengan password.
  */
 beforeEach(function () {
     $this->freezeTime();
     $this->kepsek = buatKepalaSekolah();
     $this->kepsek->update(['email' => 'sekolah@tkta8.test', 'password' => 'rahasia123']);
-    $this->kirana = Murid::factory()->create(['nis' => 'TA20260007', 'tanggal_lahir' => '2021-03-15']);
+    $this->kirana = Murid::factory()->create(['nis' => 'TA20260007']);
     $this->wali = app(WaliMuridService::class)->buatAkunOtomatis($this->kirana, Hubungan::Ibu, null, null, $this->kepsek);
 });
 
@@ -33,9 +33,9 @@ function masukStaff(object $test, string $ip, string $password, string $email = 
 }
 
 it('menolak ejaan NIS dengan huruf mirip sebelum password diperiksa, sama seperti NIS yang tidak terdaftar', function (string $username) {
-    $asing = masukWali($this, '203.0.113.1', '15032021', 'TA20269999')->assertStatus(422)->json();
+    $asing = masukWali($this, '203.0.113.1', 'salahSalah1', 'TA20269999')->assertStatus(422)->json();
 
-    expect(masukWali($this, '203.0.113.1', '15032021', $username)->assertStatus(422)->json())->toBe($asing);
+    expect(masukWali($this, '203.0.113.1', 'salahSalah1', $username)->assertStatus(422)->json())->toBe($asing);
 })->with(['huruf lebar' => 'ＴＡ20260007', 'huruf beraksen' => 'TÀ20260007', 'angka lebar' => 'TA2026000７', 'karakter tak terlihat' => "TA2026\u{200B}0007"]);
 
 it('hanya menemukan akun staff dengan email yang sama persis setelah dinormalkan', function () {
@@ -55,14 +55,14 @@ it('membatasi 20 login staff gagal per jam per email walau IP-nya berganti', fun
 });
 
 it('tetap menerima pemilik akun dari IP yang pernah berhasil masuk saat jatah gagal akunnya dihabiskan orang lain', function () {
-    masukWali($this, '198.51.100.7', '15032021')->assertOk();
+    masukWali($this, '198.51.100.7', $this->kirana->passwordAwalWali())->assertOk();
 
     foreach (range(1, 10) as $ke) {
         masukWali($this, "203.0.113.{$ke}", 'salahSalah1')->assertStatus(422);
     }
 
-    masukWali($this, '203.0.113.99', '15032021')->assertTooManyRequests();
-    masukWali($this, '198.51.100.7', '15032021')->assertOk();
+    masukWali($this, '203.0.113.99', $this->kirana->passwordAwalWali())->assertTooManyRequests();
+    masukWali($this, '198.51.100.7', $this->kirana->passwordAwalWali())->assertOk();
 });
 
 it('menghitung percobaan yang masih berjalan, jadi tebakan bersamaan tidak melewati batas gagal', function () {
@@ -75,7 +75,7 @@ it('menghitung percobaan yang masih berjalan, jadi tebakan bersamaan tidak melew
     Hash::shouldReceive('check')->andReturnUsing(function () use (&$status): bool {
         if ($status === []) {
             $status[] = null;
-            $status[] = masukWali($this, '203.0.113.50', '15032021')->status();
+            $status[] = masukWali($this, '203.0.113.50', $this->kirana->passwordAwalWali())->status();
         }
 
         return false;
@@ -134,23 +134,6 @@ it('tidak menimpa password hasil reset dengan ganti password yang sedang berjala
     expect(Hash::check('penyusup2026', (string) $this->kepsek->fresh()?->password))->toBeFalse();
 });
 
-it('tidak menimpa password baru wali saat tanggal lahir anak diubah di waktu yang sama', function () {
-    $this->wali->user->load('waliMurid');
-    DB::table('users')->where('id', $this->wali->user_id)->update(['password' => Hash::make('kiranaCeria21')]);
-    $sudah = false;
-    Event::listen(TransactionBeginning::class, function () use (&$sudah): void {
-        if (! $sudah && DB::transactionLevel() > 2) {
-            $sudah = true;
-            DB::table('users')->where('id', $this->wali->user_id)->update(['wajib_ganti_password' => false]);
-        }
-    });
-
-    $this->kirana->update(['tanggal_lahir' => '2021-03-16']);
-    DB::transaction(fn () => app(WaliMuridService::class)->sesuaikanPasswordAwal($this->kirana, $this->kepsek));
-
-    expect($sudah)->toBeTrue()->and(Hash::check('kiranaCeria21', (string) $this->wali->user->fresh()?->password))->toBeTrue();
-});
-
 it('menolak email yang terlalu panjang sebelum formatnya diperiksa di ketiga formulir', function (string $url, array $isi) {
     $pas = str_repeat('n', 64).'@'.str_repeat('a', 60).'.'.str_repeat('b', 60).'.'.str_repeat('c', 60).'.tka.id';
     expect(strlen($pas))->toBe(254);
@@ -184,7 +167,7 @@ it('tetap mewajibkan ganti password setelah direset walau wali baru saja menggan
     app(WaliMuridService::class)->resetPassword($wali, $this->kepsek);
 
     $akun = User::query()->findOrFail($wali->user_id);
-    expect($akun->wajib_ganti_password)->toBeTrue()->and(Hash::check('15032021', (string) $akun->password))->toBeTrue();
+    expect($akun->wajib_ganti_password)->toBeTrue()->and(Hash::check($this->kirana->passwordAwalWali(), (string) $akun->password))->toBeTrue();
 });
 
 it('mengenkripsi token reset password di antrean', function () {
@@ -195,20 +178,21 @@ it('mengenkripsi token reset password di antrean', function () {
 });
 
 it('membatasi 300 login wali gagal per hari per IP walau NIS-nya berganti, kecuali untuk wali yang pernah masuk dari IP itu', function () {
-    $dikenal = app(WaliMuridService::class)->buatAkunOtomatis(Murid::factory()->create(['nis' => 'TA20260008', 'tanggal_lahir' => '2021-04-20']), Hubungan::Ibu, null, null, $this->kepsek);
-    masukWali($this, '203.0.113.5', '20042021', (string) $dikenal->user->username)->assertOk();
+    $adik = Murid::factory()->create(['nis' => 'TA20260008']);
+    $dikenal = app(WaliMuridService::class)->buatAkunOtomatis($adik, Hubungan::Ibu, null, null, $this->kepsek);
+    masukWali($this, '203.0.113.5', $adik->passwordAwalWali(), (string) $dikenal->user->username)->assertOk();
 
     foreach (range(1, 300) as $ke) {
         if ($ke % 20 === 1) {
             $this->travel(2)->minutes();
         }
-        masukWali($this, '203.0.113.5', '15032021', sprintf('TA2025%04d', $ke))->assertStatus(422);
+        masukWali($this, '203.0.113.5', 'salahSalah1', sprintf('TA2025%04d', $ke))->assertStatus(422);
     }
     $this->travel(2)->minutes();
 
-    masukWali($this, '203.0.113.5', '15032021')->assertTooManyRequests();
-    masukWali($this, '203.0.113.5', '20042021', 'TA20260008')->assertOk();
-    masukWali($this, '203.0.113.6', '15032021')->assertOk();
+    masukWali($this, '203.0.113.5', $this->kirana->passwordAwalWali())->assertTooManyRequests();
+    masukWali($this, '203.0.113.5', $adik->passwordAwalWali(), 'TA20260008')->assertOk();
+    masukWali($this, '203.0.113.6', $this->kirana->passwordAwalWali())->assertOk();
 });
 
 it('menghitung satu blok IPv6 /64 sebagai satu pengunjung', function () {

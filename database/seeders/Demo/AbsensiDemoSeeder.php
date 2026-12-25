@@ -11,7 +11,6 @@ use App\Services\AbsensiService;
 use App\Services\MediaService;
 use App\Services\PengaturanService;
 use App\Support\AturanAbsensi;
-use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
 /**
@@ -19,7 +18,7 @@ use Illuminate\Support\Carbon;
  * terakhir (tanpa hari ini, supaya absen bisa langsung dicoba), termasuk izin dan sakit. Foto contoh hanya untuk
  * tiga hari terakhir.
  */
-class AbsensiDemoSeeder extends Seeder
+class AbsensiDemoSeeder extends SeederDemo
 {
     private const LOKASI = ['latitude' => -6.9903, 'longitude' => 110.4229];
 

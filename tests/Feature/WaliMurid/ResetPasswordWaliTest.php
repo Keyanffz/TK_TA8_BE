@@ -17,19 +17,20 @@ beforeEach(function () {
     $this->wali->murid()->attach($this->adik, ['hubungan' => Hubungan::Ibu, 'is_kontak_utama' => true]);
 });
 
-it('mengembalikan password ke tanggal lahir anak yang NIS-nya menjadi username dan mencabut semua sesi', function () {
+it('mengembalikan password ke kode kartu akun anak yang NIS-nya menjadi username dan mencabut semua sesi', function () {
     $this->wali->user->createToken('web');
     $this->wali->user->createToken('mobile');
 
     $this->actingAs($this->kepsek)->postJson("/api/v1/wali-murid/{$this->wali->id}/reset-password")
         ->assertOk()
-        ->assertJsonPath('message', 'Password Dewi Lestari dikembalikan ke tanggal lahir Kirana (DDMMYYYY) dan wajib diganti saat login berikutnya.')
+        ->assertJsonPath('message', 'Password Dewi Lestari dikembalikan ke password awal di kartu akun Kirana dan wajib diganti saat login berikutnya.')
+        ->assertJsonPath('data.password_awal', $this->adik->passwordAwalWali())
         ->assertJsonPath('data.user.username', 'TA20260012')
         ->assertJsonPath('data.user.wajib_ganti_password', true)
         ->assertJsonPath('data.jumlah_anak', 2);
 
     $user = $this->wali->user->fresh();
-    expect(Hash::check('09032022', (string) $user?->password))->toBeTrue()
+    expect(Hash::check($this->adik->passwordAwalWali(), (string) $user?->password))->toBeTrue()
         ->and($user?->wajib_ganti_password)->toBeTrue()
         ->and($user?->tokens()->count())->toBe(0);
 
@@ -44,7 +45,7 @@ it('memakai anak kontak utama yang paling awal tertaut kalau username bukan NIS 
 
     $this->actingAs($this->kepsek)->postJson("/api/v1/wali-murid/{$this->wali->id}/reset-password")->assertOk();
 
-    expect(Hash::check('01122020', (string) $this->wali->user->fresh()?->password))->toBeTrue();
+    expect(Hash::check($this->kakak->passwordAwalWali(), (string) $this->wali->user->fresh()?->password))->toBeTrue();
 });
 
 it('menolak reset password wali yang bukan kontak utama anak mana pun', function () {

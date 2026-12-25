@@ -16,14 +16,13 @@ use App\Models\WaliMurid;
 use App\Services\OrangTuaService;
 use App\Services\WaliMuridService;
 use App\Support\FormulirMurid;
-use Illuminate\Database\Seeder;
 
 /**
  * PPDB tahun ajaran 2027/2028 yang sedang dibuka dengan 5 pendaftar: dua adik dari wali yang sudah punya akun,
  * tiga dari pendaftar tanpa login. Status: diajukan, diajukan, diverifikasi, ditolak, diterima. Pendaftar tanpa
  * login yang diterima dibuatkan akun wali otomatis.
  */
-class PpdbDemoSeeder extends Seeder
+class PpdbDemoSeeder extends SeederDemo
 {
     private const KUOTA = 40;
 

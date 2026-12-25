@@ -11,14 +11,13 @@ use App\Models\Kelas;
 use App\Models\Murid;
 use App\Models\Pengumuman;
 use App\Models\User;
-use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
 /**
  * Pengumuman untuk setiap jenis target (termasuk murid yang menunggak SPP September dan satu draft guru)
  * serta agenda Oktober–Desember 2026.
  */
-class KomunikasiDemoSeeder extends Seeder
+class KomunikasiDemoSeeder extends SeederDemo
 {
     public function run(): void
     {

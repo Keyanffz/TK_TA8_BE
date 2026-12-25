@@ -50,13 +50,13 @@ class UserFactory extends Factory
             'role' => Role::WaliMurid,
             'email' => null,
             'password' => static::$password ??= Hash::make('password'),
-            'username' => 'TA'.fake()->unique()->numerify('2026####'),
+            'username' => 'TA'.fake()->unique()->numerify('2037####'),
             'email_verified_at' => null,
         ]);
     }
 
     /**
-     * Akun wali yang masih memakai password awal (tanggal lahir anak).
+     * Akun wali yang masih memakai password awal.
      */
     public function wajibGantiPassword(): static
     {

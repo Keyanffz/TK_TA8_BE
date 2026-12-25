@@ -8,7 +8,6 @@ use App\Enums\Role;
 use App\Enums\StatusMurid;
 use App\Support\FormulirMurid;
 use App\Support\KelengkapanFormulir;
-use Carbon\CarbonInterface;
 use Database\Factories\MuridFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -30,6 +29,9 @@ class Murid extends Model
 {
     /** @use HasFactory<MuridFactory> */
     use HasFactory, SoftDeletes;
+
+    /** Tanpa vokal supaya tidak membentuk kata, dan tanpa huruf atau angka yang mirip di kertas (l, 1, o, 0). */
+    private const HURUF_PASSWORD_AWAL = 'bcdfghjkmnpqrstvwxyz23456789';
 
     protected $table = 'murid';
 
@@ -73,20 +75,20 @@ class Murid extends Model
     }
 
     /**
-     * Password awal akun wali murid: tanggal lahir anak dengan format DDMMYYYY.
+     * Password awal akun wali murid: kode acak 8 karakter yang tertulis di kartu akun. Diturunkan dari id murid dengan
+     * `APP_KEY`, jadi tidak disimpan di database, dan kartu yang sudah dibagikan berlaku lagi setelah password direset.
+     * Mengganti `APP_KEY` mengubah semua kode; akun yang belum diaktifkan harus direset sesudahnya.
      */
     public function passwordAwalWali(): string
     {
-        return self::passwordAwalDari($this->tanggal_lahir);
-    }
+        $byte = unpack('C*', substr(hash_hmac('sha256', "password-awal-wali:{$this->id}", (string) config('app.key'), true), 0, 8)) ?: [];
 
-    public static function passwordAwalDari(CarbonInterface $tanggalLahir): string
-    {
-        return $tanggalLahir->format('dmY');
+        return implode('', array_map(fn (int $angka): string => self::HURUF_PASSWORD_AWAL[$angka % strlen(self::HURUF_PASSWORD_AWAL)], $byte));
     }
 
     /**
-     * Kepala Sekolah: semua murid. Guru: murid di kelas yang diampu pada tahun ajaran aktif.
+     * Kepala Sekolah: semua murid. Guru: murid yang sedang duduk di kelas yang diampu pada tahun ajaran aktif
+     * (`KelasMurid::berjalan()`), jadi murid yang pindah atau keluar tidak terlihat lagi.
      * Wali murid: anaknya sendiri.
      *
      * @param  Builder<self>  $query
@@ -95,7 +97,8 @@ class Murid extends Model
     {
         match ($user->role) {
             Role::SuperAdmin => null,
-            Role::Guru => $query->whereHas('kelas', fn (Builder $kelas) => $kelas->diampuOleh($user)),
+            Role::Guru => $query->whereHas('kelasMurid', fn (Builder $penempatan) => $penempatan->berjalan()
+                ->whereHas('kelas', fn (Builder $kelas) => $kelas->diampuOleh($user))),
             Role::WaliMurid => $query->whereHas('waliMurid', fn (Builder $wali) => $wali->where('user_id', $user->id)),
         };
     }

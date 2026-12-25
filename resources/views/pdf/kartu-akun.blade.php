@@ -14,9 +14,9 @@
         table { width: 100%; border-collapse: collapse; }
         .rincian td { padding: 3px 4px; vertical-align: top; }
         .rincian td.label { width: 34%; color: #4b5563; }
-        .username { margin: 10px 0; border: 1px solid #15803d; padding: 6px; text-align: center; }
-        .username .nilai { font-size: 18px; font-weight: bold; letter-spacing: 2px; color: #15803d; }
-        .keterangan { margin-top: 8px; }
+        .akun { margin: 10px 0; border: 1px solid #15803d; }
+        .akun td { padding: 6px; text-align: center; }
+        .akun .nilai { font-size: 18px; font-weight: bold; letter-spacing: 2px; color: #15803d; }
         .kecil { font-size: 8px; color: #6b7280; }
     </style>
 </head>
@@ -30,14 +30,24 @@
         <tr><td class="label">Kelas</td><td>{{ $kelas?->nama ?? 'Belum ada kelas' }}</td></tr>
     </table>
 
-    <div class="username">
-        <div class="kecil">Username (NIS anak)</div>
-        <div class="nilai">{{ $murid->nis }}</div>
-    </div>
+    <table class="akun">
+        <tr>
+            <td>
+                <div class="kecil">Username (NIS anak)</div>
+                <div class="nilai">{{ $murid->nis }}</div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <div class="kecil">Password awal (huruf kecil semua)</div>
+                <div class="nilai">{{ $password_awal }}</div>
+            </td>
+        </tr>
+    </table>
 
-    <p class="keterangan">Password awal: tanggal lahir anak (DDMMYYYY), wajib diganti saat login pertama.</p>
     <p>Masuk di: {{ $alamat_website }}</p>
+    <p>Password awal wajib diganti saat pertama masuk.</p>
 
-    <p class="kecil">Simpan kartu ini. Kalau lupa password, hubungi pihak sekolah untuk mengembalikannya ke password awal.</p>
+    <p class="kecil">Simpan kartu ini dan jangan dibagikan ke orang lain. Kalau lupa password, minta Kepala Sekolah mengembalikannya ke password awal di kartu ini.</p>
 </body>
 </html>

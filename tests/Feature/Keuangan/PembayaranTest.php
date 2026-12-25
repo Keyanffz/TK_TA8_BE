@@ -157,10 +157,10 @@ it('menolak guru pendamping dan wali kelas lain mencatat pembayaran', function (
     expect(Pembayaran::query()->count())->toBe(0);
 });
 
-it('tidak lagi mengizinkan wali kelas mencatat setelah murid keluar dari kelasnya', function () {
+it('tidak lagi memperlihatkan tagihan ke wali kelas setelah murid keluar dari kelasnya', function () {
     $this->aisyah->kelasMurid()->update(['status' => 'keluar']);
 
-    catatTunai($this, $this->buAini->user, $this->tagihan, 50000)->assertForbidden();
+    catatTunai($this, $this->buAini->user, $this->tagihan, 50000)->assertNotFound();
 });
 
 it('menolak wali murid mencatat pembayaran, membatalkan, dan tidak membuka endpoint verifikasi lama', function () {
@@ -261,6 +261,19 @@ it('membuat kwitansi tiap cicilan dengan yang sudah dibayar sebelumnya dan sisan
     expect($isi($pertama))->toContain('Rp 150.000')->toContain('Dibayar kali ini')->toContain('Rp 50.000')->not->toContain('Sudah dibayar sebelumnya')
         ->and($isi($kedua))->toContain('Sudah dibayar sebelumnya')->toContain('Rp 100.000')->toContain('Rp 30.000')->toContain('Rp 20.000');
 });
+
+it('menulis jumlah yang sama hanya sekali di kwitansi yang langsung lunas', function (int $potongan, int $bayar, array $baris) {
+    $this->tagihan->update(['potongan' => $potongan, 'total' => 150000 - $potongan]);
+    $id = catatTunai($this, $this->kepsek, $this->tagihan, $bayar)->assertCreated()->json('data.id');
+    $isi = view('pdf.kwitansi', app(KwitansiService::class)->isi(Pembayaran::query()->findOrFail($id)))->render();
+
+    preg_match_all('/Rp [\d.]+/', $isi, $cocok);
+    expect($cocok[0])->toBe($baris);
+})->with([
+    'lunas tanpa potongan' => [0, 150000, ['Rp 150.000']],
+    'lunas dengan potongan' => [50000, 100000, ['Rp 150.000', 'Rp 50.000', 'Rp 100.000']],
+    'dicicil' => [0, 100000, ['Rp 150.000', 'Rp 100.000', 'Rp 50.000']],
+]);
 
 it('menolak kwitansi untuk pembayaran yang dibatalkan', function () {
     $pembayaran = Pembayaran::factory()->for($this->tagihan)->create(['status' => StatusPembayaran::Dibatalkan]);

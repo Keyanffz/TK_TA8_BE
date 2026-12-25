@@ -116,6 +116,12 @@ class AuthService
             throw ValidationException::withMessages(['credential' => ['Email ini sudah terhubung dengan akun Google lain. Hubungi Kepala Sekolah untuk memperbarui email akun Anda.']]);
         }
 
+        // Untuk email di luar Gmail dan Google Workspace (klaim `hd`), Google hanya mencatat verifikasi saat akun dibuat;
+        // alamatnya bisa sudah berpindah pemilik. Login berikutnya aman karena dicocokkan lewat `sub`.
+        if ($user->google_sub === null && ! $profil['dikelola_google']) {
+            throw ValidationException::withMessages(['credential' => ['Akun Google ini memakai email di luar Gmail dan Google Workspace. Minta Kepala Sekolah mendaftarkan alamat Gmail Anda.']]);
+        }
+
         $this->pastikanAktif($user);
 
         $user->google_sub ??= $profil['sub'];

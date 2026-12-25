@@ -29,8 +29,8 @@ class NisMuridController extends Controller
     /**
      * Mengisi atau mengubah NIS satu murid. NIS disimpan huruf besar tanpa spasi: huruf, angka, titik, strip, dan
      * garis miring, maksimal 20 karakter, unik di antara NIS murid (termasuk yang dihapus) dan username akun.
-     * Mengisi NIS murid aktif yang belum punya wali membuat akun wali otomatis (username NIS, password awal tanggal
-     * lahir DDMMYYYY, wajib diganti); murid dari PPDB tanpa login memakai hubungan dan nomor HP formulirnya. Mengubah
+     * Mengisi NIS murid aktif yang belum punya wali membuat akun wali otomatis (username NIS, password awal di
+     * kartu akun, wajib diganti); murid dari PPDB tanpa login memakai hubungan dan nomor HP formulirnya. Mengubah
      * NIS ikut mengganti username akun yang memakai NIS lama, dan akun itu mendapat notifikasi `username_diubah`.
      * Pelanggaran aturan dibalas 422 `VALIDATION_ERROR` di field `nis`.
      */

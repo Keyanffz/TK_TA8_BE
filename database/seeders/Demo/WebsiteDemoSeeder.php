@@ -6,7 +6,6 @@ use App\Enums\Role;
 use App\Models\GaleriAlbum;
 use App\Models\Guru;
 use App\Models\Pengaturan;
-use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
 /**
@@ -14,7 +13,7 @@ use Illuminate\Support\Str;
  * di beranda wali murid.
  * Alamat, telepon, dan email (.test) di sini fiktif dan hanya untuk pengembangan.
  */
-class WebsiteDemoSeeder extends Seeder
+class WebsiteDemoSeeder extends SeederDemo
 {
     private const ALBUM = [
         ['Peringatan Hari Anak Nasional 2026', 'Lomba mewarnai dan pentas lagu anak di halaman sekolah.', '2026-07-23',
