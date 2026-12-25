@@ -53,7 +53,8 @@ REST API untuk sistem informasi TK Tarbiyatul Athfal 8. Dipakai oleh frontend Ne
 | Caddyfile sendiri untuk image Docker, hanya `index.php` yang dijalankan (branch `be/docker-caddyfile`) | Selesai, menunggu review; test SQLite (1328 lolos), Pint, PHPStan, `check:slop`, build image dan uji curl ke container; lihat Changelog |
 | Perbaikan hasil audit 24 Desember 2026 (branch `be/perbaikan-audit-desember`) | Selesai, menunggu review; test SQLite dan MariaDB 11.8, Pint, PHPStan, `check:slop`, `composer audit`, migrate/rollback dengan data uji, uji HTTP dan Caddyfile di container; lihat Changelog |
 | Sisa temuan audit Desember: kode acak di kartu akun, laporan gagal import .xlsx, cakupan guru, dan temuan ringan (branch `be/temuan-sisa-desember`; FE `fe/temuan-sisa-desember`) | Selesai, menunggu review; lihat Changelog |
-| Token aplikasi mobile bertahan 30 hari tanpa dipakai (branch `be/token-mobile-30-hari`) | Selesai, disetujui pemilik repo; belum di-merge |
+| Token aplikasi mobile bertahan 30 hari tanpa dipakai (branch `be/token-mobile-30-hari`) | Selesai, disetujui pemilik repo; di-merge (PR #44) |
+| Push ke aplikasi mobile lewat FCM (branch `be/push-fcm`) | Selesai, menunggu review; test SQLite, Pint, PHPStan, `check:slop`; pengiriman ke Firebase sungguhan belum diuji |
 
 Endpoint yang sudah ada (prefix `/api/v1`):
 
@@ -65,7 +66,7 @@ Endpoint yang sudah ada (prefix `/api/v1`):
 | Guru (SA) | `GET/POST /guru`, `GET/PUT /guru/{id}`, `PATCH /guru/{id}/status` (tanpa hapus), `POST /guru/{id}/reset-google` |
 | Hak akses guru (SA) | `GET /izin`, `PUT /guru/{id}/izin`, `POST /guru/{id}/izin/preset`; izin guru juga ada di `GET /guru` |
 | Wali murid (SA) | `GET /wali-murid`, `GET /wali-murid/{id}`, `PUT /wali-murid/{id}`, `PATCH /wali-murid/{id}/status`, `POST /wali-murid/{id}/reset-password` |
-| Wali (W) | `PUT /wali/profil`, `POST /wali/tambah-anak`, `GET /wali/anak`, `PATCH /wali/anak/{id}` (lengkapi isian formulir yang masih kosong) |
+| Wali (W) | `PUT /wali/profil`, `PUT /wali/perangkat` (daftarkan HP untuk push), `POST /wali/tambah-anak`, `GET /wali/anak`, `PATCH /wali/anak/{id}` (lengkapi isian formulir yang masih kosong) |
 | Tahun ajaran | `GET /tahun-ajaran` (SA, G), `POST /tahun-ajaran`, `PUT/DELETE /tahun-ajaran/{id}`, `POST /tahun-ajaran/{id}/aktifkan` (SA) |
 | Kelas | `GET /kelas`, `GET /kelas/{id}` (SA, G terbatas), `POST /kelas`, `PUT/DELETE /kelas/{id}`, `POST /kelas/{id}/murid`, `DELETE /kelas/{id}/murid/{murid_id}`, `POST /kelas/kenaikan` (SA) |
 | Murid | `GET /murid`, `GET /murid/{id}` (SA dan izin lihat data murid semua, G terbatas, W anak sendiri; filter `tahun_lulus` untuk alumni, `menunggu_nis` untuk murid tanpa NIS, `data_lengkap` untuk formulir yang belum lengkap), `GET /murid/tahun-lulus` (izin lihat data murid), `POST /murid`, `PUT/DELETE /murid/{id}`, `PATCH /murid/{id}/berkas`, `GET /murid/{id}/kartu-akun`, `PATCH /murid/{id}/status`, `POST /murid/status-massal`, `GET /murid/import/template`, `POST /murid/import/pratinjau`, `POST /murid/import` (izin kelola data murid), `PATCH /murid/{id}/wali/{wali_murid_id}`, `DELETE /murid/{id}/wali/{wali_murid_id}` (SA) |
@@ -1121,6 +1122,19 @@ Diambil selama Fase 3:
   Total 61 akun wali: 44 sudah dipakai, 10 wajib ganti password (`TA20250022`–`TA20250030` dan `TA20270001`), 7 nonaktif (`TA20250004`–`TA20250010`, akun otomatis adik yang ditambahkan ke akun kakaknya). Nama wali dan tanggal lahir anak diacak faker setiap seeding. Token Tinker untuk wali tidak diperlukan lagi.
 
 ## Changelog
+
+### Push ke aplikasi mobile lewat FCM (branch `be/push-fcm`)
+
+Fase 4 aplikasi Flutter wali murid, disetujui pemilik repo pada 25 Desember 2026.
+
+- Migration `2026_12_25_200000_tambah_fcm_token_ke_personal_access_tokens_table.php`. Token FCM disimpan di baris token login, bukan tabel sendiri, supaya push berhenti di semua tempat yang mencabut token login (keluar, reset password, akun dinonaktifkan) tanpa kode tambahan.
+- `PUT /wali/perangkat` (`PerangkatController`, `AuthService::daftarkanPerangkat()`). Token FCM yang sama dilepas dari login lain, supaya HP yang berganti akun tidak menerima notifikasi keluarga sebelumnya.
+- `PushFcmService`: FCM HTTP v1 dengan `firebase/php-jwt` yang sudah terpasang, tanpa paket baru. Token akses Google di-cache 50 menit. Token HP yang dijawab `UNREGISTERED` atau `SENDER_ID_MISMATCH` dihapus.
+- `SaluranFcm` dan `NotifikasiDatabase::toFcm()`: semua notifikasi wali murid ikut terkirim, isinya hanya label jenis.
+- `KirimPushFcm`: satu job per HP, dicoba tiga kali, paling banyak sepuluh login terbaru per akun. `KirimNotifikasiPengumuman` mengirim ke semua penerima di satu job, jadi mengirim push langsung dari salurannya akan membuat satu token rusak menghentikan pengumuman untuk wali sesudahnya.
+- `config/services.php` dan `.env.example`: `FCM_KREDENSIAL`. Kosong berarti push mati.
+- Perbaikan: cuplikan notifikasi pengumuman menempel antara butir daftar dan judul ("Yang dibawaBaju putih"), karena `strip_tags` tidak memberi spasi setelah `li`, `h2`, `h3`, dan `blockquote`.
+- `api.json` diekspor ulang. Bagian A di `PROMPT_FE_TK.md` dan tipe API repo FE belum disamakan; web tidak memakai endpoint ini.
 
 ### Token aplikasi mobile bertahan 30 hari tanpa dipakai (branch `be/token-mobile-30-hari`)
 
