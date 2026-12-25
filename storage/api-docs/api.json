@@ -5892,7 +5892,7 @@
         "/auth/wali/login": {
             "post": {
                 "operationId": "auth.loginWali",
-                "description": "Role dikirim di `user.role` (selalu `wali_murid`). NIS yang tidak terdaftar, password salah, dan akun selain\nwali murid mendapat balasan yang sama. Password awal akun wali adalah tanggal lahir anak (DDMMYYYY). Selama\n`user.wajib_ganti_password` bernilai `true`, token hanya bisa dipakai untuk `GET /auth/me`,\n`PUT /auth/password`, dan `POST /auth/logout`; endpoint lain membalas 403 `PASSWORD_WAJIB_DIGANTI`.\nDibatasi 5 percobaan per menit per NIS dan IP, 20 percobaan per menit per IP, serta 10 kegagalan per jam dan 30\nper hari per NIS dari IP mana pun; balasan 429 membawa header `Retry-After`.",
+                "description": "Role dikirim di `user.role` (selalu `wali_murid`). NIS yang tidak terdaftar, password salah, dan akun selain\nwali murid mendapat balasan yang sama. Password awal akun wali tertulis di kartu akun. Selama\n`user.wajib_ganti_password` bernilai `true`, token hanya bisa dipakai untuk `GET /auth/me`,\n`PUT /auth/password`, dan `POST /auth/logout`; endpoint lain membalas 403 `PASSWORD_WAJIB_DIGANTI`.\nDibatasi 5 percobaan per menit per NIS dan IP, 20 percobaan per menit per IP, serta 10 kegagalan per jam dan 30\nper hari per NIS dari IP mana pun; balasan 429 membawa header `Retry-After`.",
                 "summary": "Login wali murid dengan NIS anak sebagai `username` dan password",
                 "tags": [
                     "Auth"
@@ -13042,7 +13042,7 @@
         "/murid/import": {
             "post": {
                 "operationId": "importMurid.simpan",
-                "summary": "Memeriksa ulang file yang sama, lalu menyimpan semua baris valid dalam satu transaksi; baris invalid dilewati\ndan dikembalikan di `gagal` dengan bentuk yang sama seperti pratinjau. Murid disimpan tanpa NIS; akun wali murid\naktif dibuat saat Kepala Sekolah mengisi NIS. Murid aktif ditempatkan di `kelas` kalau diisi. Murid lulus,\npindah, dan keluar tidak ikut generate tagihan. Dicatat di log aktivitas `murid` (event `diimpor`)",
+                "summary": "Memeriksa ulang file yang sama, lalu menyimpan semua baris valid dalam satu transaksi; baris invalid dilewati\ndan dikembalikan di `gagal` dengan bentuk yang sama seperti pratinjau. `laporan_gagal` berisi baris yang sama\nsebagai file .xlsx dalam base64 (null kalau tidak ada yang gagal): template import dengan kolom `alasan` di depan,\nsupaya bisa diperbaiki lalu diimpor ulang. Murid disimpan tanpa NIS; akun wali murid\naktif dibuat saat Kepala Sekolah mengisi NIS. Murid aktif ditempatkan di `kelas` kalau diisi. Murid lulus,\npindah, dan keluar tidak ikut generate tagihan. Dicatat di log aktivitas `murid` (event `diimpor`)",
                 "tags": [
                     "ImportMurid"
                 ],
@@ -13651,11 +13651,18 @@
                                                             "alasan"
                                                         ]
                                                     }
+                                                },
+                                                "laporan_gagal": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
                                                 "dibuat",
-                                                "gagal"
+                                                "gagal",
+                                                "laporan_gagal"
                                             ]
                                         },
                                         "meta": {
@@ -18346,7 +18353,7 @@
             },
             "get": {
                 "operationId": "kelas.show",
-                "summary": "Detail kelas beserta murid di dalamnya",
+                "summary": "Detail kelas beserta murid di dalamnya. Murid yang sudah pindah atau keluar dari kelas ini hanya tampil untuk Kepala\nSekolah dan pemegang izin lihat data murid",
                 "tags": [
                     "Kelas"
                 ],
@@ -21440,7 +21447,7 @@
         "/murid": {
             "post": {
                 "operationId": "murid.store",
-                "description": "NIS diisi Kepala Sekolah lewat `PATCH /murid/{id}/nis` atau pengisian massal; saat itu murid dibuatkan akun wali\n(username NIS, password awal tanggal lahir anak DDMMYYYY yang wajib diganti; nama, hubungan, dan nomor HP dari\nkontak utama formulir). Sampai NIS diisi, `nis` null dan `wali` kosong.",
+                "description": "NIS diisi Kepala Sekolah lewat `PATCH /murid/{id}/nis` atau pengisian massal; saat itu murid dibuatkan akun wali\n(username NIS, password awal di kartu akun yang wajib diganti; nama, hubungan, dan nomor HP dari\nkontak utama formulir). Sampai NIS diisi, `nis` null dan `wali` kosong.",
                 "summary": "Menambah murid (status aktif) tanpa NIS. Kirim sebagai `multipart/form-data` jika menyertakan foto",
                 "tags": [
                     "Murid"
@@ -21962,7 +21969,6 @@
         "/murid/{id}": {
             "put": {
                 "operationId": "murid.update",
-                "description": "Kalau `tanggal_lahir` berubah dan akun wali otomatis murid ini belum pernah dipakai (password awal belum\ndiganti), password awalnya ikut diganti ke tanggal lahir baru (DDMMYYYY).",
                 "summary": "Mengubah data murid. Status diubah lewat `PATCH /murid/{id}/status`; `status` dan `tanggal_keluar` di sini\nditolak 422 `VALIDATION_ERROR`",
                 "tags": [
                     "Murid"
@@ -22638,7 +22644,7 @@
         "/murid/{id}/kartu-akun": {
             "get": {
                 "operationId": "murid.kartuAkun",
-                "summary": "Kartu akun wali murid (PDF A6) untuk dicetak dan dibagikan: nama anak, kelas, NIS sebagai username, keterangan\npassword awal, dan alamat website. Password tidak ditulis. Ditolak 422 `BUSINESS_RULE` kalau NIS belum diisi\natau tidak ada akun wali aktif dengan username NIS ini. Karakter NIS yang tidak aman untuk nama file (misalnya\ngaris miring) diganti `-` di nama file",
+                "summary": "Kartu akun wali murid (PDF A6) untuk dicetak dan dibagikan: nama anak, kelas, NIS sebagai username, password\nawal, dan alamat website. Password awal berupa kode acak yang tetap sama setiap kartu diunduh; wali wajib\nmenggantinya saat login pertama, dan kodenya berlaku lagi setelah password direset. Ditolak 422 `BUSINESS_RULE`\nkalau NIS belum diisi atau tidak ada akun wali aktif dengan username NIS ini. Karakter NIS yang tidak aman untuk nama file (misalnya\ngaris miring) diganti `-` di nama file",
                 "tags": [
                     "Murid"
                 ],
@@ -23100,7 +23106,7 @@
         "/murid/{id}/nis": {
             "patch": {
                 "operationId": "nisMurid.isi",
-                "summary": "Mengisi atau mengubah NIS satu murid. NIS disimpan huruf besar tanpa spasi: huruf, angka, titik, strip, dan\ngaris miring, maksimal 20 karakter, unik di antara NIS murid (termasuk yang dihapus) dan username akun.\nMengisi NIS murid aktif yang belum punya wali membuat akun wali otomatis (username NIS, password awal tanggal\nlahir DDMMYYYY, wajib diganti); murid dari PPDB tanpa login memakai hubungan dan nomor HP formulirnya. Mengubah\nNIS ikut mengganti username akun yang memakai NIS lama, dan akun itu mendapat notifikasi `username_diubah`.\nPelanggaran aturan dibalas 422 `VALIDATION_ERROR` di field `nis`",
+                "summary": "Mengisi atau mengubah NIS satu murid. NIS disimpan huruf besar tanpa spasi: huruf, angka, titik, strip, dan\ngaris miring, maksimal 20 karakter, unik di antara NIS murid (termasuk yang dihapus) dan username akun.\nMengisi NIS murid aktif yang belum punya wali membuat akun wali otomatis (username NIS, password awal di\nkartu akun, wajib diganti); murid dari PPDB tanpa login memakai hubungan dan nomor HP formulirnya. Mengubah\nNIS ikut mengganti username akun yang memakai NIS lama, dan akun itu mendapat notifikasi `username_diubah`.\nPelanggaran aturan dibalas 422 `VALIDATION_ERROR` di field `nis`",
                 "tags": [
                     "NisMurid"
                 ],
@@ -31671,7 +31677,7 @@
         "/auth/password": {
             "put": {
                 "operationId": "profil.gantiPassword",
-                "description": "Hanya untuk Kepala Sekolah dan wali murid; guru tidak punya password (login lewat Google) dan ditolak 403.\n\nUntuk wali murid, password baru tidak boleh sama dengan tanggal lahir anak (DDMMYYYY), dan\n`wajib_ganti_password` menjadi `false` setelah berhasil.",
+                "description": "Hanya untuk Kepala Sekolah dan wali murid; guru tidak punya password (login lewat Google) dan ditolak 403.\n\nUntuk wali murid, password baru tidak boleh sama dengan tanggal lahir anak (DDMMYYYY) atau password awal di\nkartu akun, dan `wajib_ganti_password` menjadi `false` setelah berhasil.",
                 "summary": "Mengganti password. Sesi login di perangkat lain dicabut; sesi ini tetap berlaku",
                 "tags": [
                     "Profil"
@@ -40951,7 +40957,7 @@
         "/wali-murid/{id}/reset-password": {
             "post": {
                 "operationId": "waliMurid.resetPassword",
-                "summary": "Mengembalikan password wali murid ke tanggal lahir anak (DDMMYYYY) yang dia jadi kontak utamanya. Wali wajib\nmengganti password saat login berikutnya dan semua sesi loginnya dicabut. Ditolak 422 `BUSINESS_RULE` kalau\nwali bukan kontak utama anak mana pun",
+                "summary": "Mengembalikan password wali murid ke password awal di kartu akun anak yang dia jadi kontak utamanya (anak yang\nNIS-nya menjadi username didahulukan). `password_awal` untuk disampaikan ke wali; password ini wajib diganti saat\nlogin berikutnya, dan semua sesi loginnya dicabut. Ditolak 422 `BUSINESS_RULE` kalau\nwali bukan kontak utama anak mana pun",
                 "tags": [
                     "WaliMurid"
                 ],
@@ -40980,7 +40986,7 @@
                                             "type": "string"
                                         },
                                         "data": {
-                                            "$ref": "#/components/schemas/WaliMuridResource"
+                                            "$ref": "#/components/schemas/ResetPasswordWaliResource"
                                         },
                                         "meta": {
                                             "type": "null"
@@ -46999,6 +47005,63 @@
                     "password_confirmation"
                 ],
                 "title": "ResetPasswordRequest"
+            },
+            "ResetPasswordWaliResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "user": {
+                        "$ref": "#/components/schemas/AkunResource"
+                    },
+                    "nik": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "pekerjaan": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "alamat": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "profil_lengkap": {
+                        "type": "boolean"
+                    },
+                    "jumlah_anak": {
+                        "type": "integer"
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "password_awal": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "user",
+                    "nik",
+                    "pekerjaan",
+                    "alamat",
+                    "profil_lengkap",
+                    "jumlah_anak",
+                    "created_at",
+                    "password_awal"
+                ],
+                "title": "ResetPasswordWaliResource"
             },
             "RiwayatPembayaranResource": {
                 "type": "object",

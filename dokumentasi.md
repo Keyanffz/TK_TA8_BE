@@ -52,6 +52,7 @@ REST API untuk sistem informasi TK Tarbiyatul Athfal 8. Dipakai oleh frontend Ne
 | Import murid menerima Excel rekapan guru (branch `be/import-excel-guru`; FE `fe/import-excel-guru`) | Selesai, test SQLite (1328 lolos), Pint, PHPStan, `check:slop`, ekspor `api.json`, uji curl dengan file buatan; menunggu review. Alias pekerjaan dan keputusan di bagian "Keputusan menunggu review" menunggu konfirmasi pemilik repo |
 | Caddyfile sendiri untuk image Docker, hanya `index.php` yang dijalankan (branch `be/docker-caddyfile`) | Selesai, menunggu review; test SQLite (1328 lolos), Pint, PHPStan, `check:slop`, build image dan uji curl ke container; lihat Changelog |
 | Perbaikan hasil audit 24 Desember 2026 (branch `be/perbaikan-audit-desember`) | Selesai, menunggu review; test SQLite dan MariaDB 11.8, Pint, PHPStan, `check:slop`, `composer audit`, migrate/rollback dengan data uji, uji HTTP dan Caddyfile di container; lihat Changelog |
+| Sisa temuan audit Desember: kode acak di kartu akun, laporan gagal import .xlsx, cakupan guru, dan temuan ringan (branch `be/temuan-sisa-desember`; FE `fe/temuan-sisa-desember`) | Selesai, menunggu review; lihat Changelog |
 
 Endpoint yang sudah ada (prefix `/api/v1`):
 
@@ -97,6 +98,16 @@ Command (bisa dijalankan manual, semua punya `--dry-run`): `tagihan:generate [--
 ## Keputusan menunggu review
 
 Keputusan yang diambil saat pengerjaan dan belum disetujui pemilik repo. Mohon ditinjau; yang tidak disetujui akan diubah.
+
+### Sisa temuan audit Desember (branch `be/temuan-sisa-desember`)
+
+Kode acak di kartu akun diminta pemilik repo; rinciannya kupilih sendiri.
+
+1. **Password awal wali**: kode 8 karakter yang dihitung dari id murid dan `APP_KEY`, tidak disimpan di database. Kodenya tetap, jadi kartu yang disimpan wali berlaku lagi setelah Kepala Sekolah mereset password. Kerugiannya: kartu yang hilang juga berlaku lagi sampai wali mengganti password-nya, dan mengganti `APP_KEY` mengubah semua kode. Alternatif yang tidak dipilih: kode baru setiap reset, disimpan terenkripsi di kolom baru.
+2. **Akun lama**: migration `ganti_password_awal_wali_ke_kode_kartu` mengganti password semua akun wali yang belum mengganti password awalnya. Kartu yang sudah dibagikan ke wali itu harus dicetak ulang.
+3. **Login Google pertama** hanya untuk Gmail dan Google Workspace. Domain sekolah tidak diperiksa karena guru memakai Gmail pribadi. Akun yang sudah pernah masuk dengan Google tidak terpengaruh sampai tautannya direset.
+4. **Murid yang keluar, pindah, atau lulus** langsung hilang dari semua yang dilihat guru kelasnya (data murid, detail kelas, tagihan). Tunggakannya diurus petugas keuangan. Rapornya tetap terlihat.
+5. **Pengumuman dan konten website** tidak lagi menerima gambar, h1, h4 sampai h6, dan warna teks. Editor FE memang tidak punya tombolnya; tautan tetap boleh. Isi lama baru dibersihkan saat disimpan lagi.
 
 ### Perbaikan hasil audit 24 Desember 2026 (branch `be/perbaikan-audit-desember`)
 
@@ -1094,7 +1105,7 @@ Diambil selama Fase 3:
 | `rina.kusumawati@guru.tkta8.test` | preset Admin Website (izin kelola konten website dan pengumuman), guru pendamping TK A1 |
 | `fitri.handayani@guru.tkta8.test` | status `nonaktif` |
 
-- Wali murid demo (`DemoSeeder`): setiap murid punya akun wali dengan username NIS. Akun yang sudah dipakai memakai password `wali2026`; akun yang belum pernah login memakai password awal tanggal lahir anak (DDMMYYYY, lihat `tanggal_lahir` di `GET /murid/{id}`).
+- Wali murid demo (`DemoSeeder`): setiap murid punya akun wali dengan username NIS. Akun yang sudah dipakai memakai password `wali2026`; akun yang belum pernah login memakai password awal di kartu akunnya (tombol Unduh Kartu Akun di detail murid, atau `Murid::find(id)->passwordAwalWali()` di Tinker; kodenya mengikuti `APP_KEY` masing-masing laptop).
 
 | Username (NIS) | Password | Keterangan |
 |---|---|---|
@@ -1103,12 +1114,23 @@ Diambil selama Fase 3:
 | `TA20260004` | `wali2026` | satu akun untuk kakak-adik; akun otomatis adiknya (`TA20250004`) nonaktif |
 | `TA20260011` | `wali2026` | satu anak, profil lengkap |
 | `TA20260006` | `wali2026` | sudah ganti password, profil belum lengkap (onboarding) |
-| `TA20250030` | `05112021` | belum pernah login, wajib ganti password (anak di TK B2, lahir 5 November 2021) |
-| `TA20270001` | tanggal lahir anak | akun otomatis pendaftar PPDB tanpa login yang diterima, wajib ganti password |
+| `TA20250030` | kode di kartu akun | belum pernah login, wajib ganti password (anak di TK B2) |
+| `TA20270001` | kode di kartu akun | akun otomatis pendaftar PPDB tanpa login yang diterima, wajib ganti password |
 
-  Total 61 akun wali: 44 sudah dipakai, 10 wajib ganti password (`TA20250022`–`TA20250030` dan `TA20270001`), 7 nonaktif (`TA20250004`–`TA20250010`, akun otomatis adik yang ditambahkan ke akun kakaknya). Nama wali dan tanggal lahir anak lain diacak faker setiap seeding. Token Tinker untuk wali tidak diperlukan lagi.
+  Total 61 akun wali: 44 sudah dipakai, 10 wajib ganti password (`TA20250022`–`TA20250030` dan `TA20270001`), 7 nonaktif (`TA20250004`–`TA20250010`, akun otomatis adik yang ditambahkan ke akun kakaknya). Nama wali dan tanggal lahir anak diacak faker setiap seeding. Token Tinker untuk wali tidak diperlukan lagi.
 
 ## Changelog
+
+### Sisa temuan audit Desember (branch `be/temuan-sisa-desember`)
+
+- Password awal wali: `Murid::passwordAwalWali()` membuat kode dari HMAC id murid dengan `APP_KEY`; `WaliMuridService::sesuaikanPasswordAwal()` dihapus karena password tidak lagi bergantung pada tanggal lahir. `KartuAkunService` dan `pdf/kartu-akun` menulis kodenya. `POST /wali-murid/{id}/reset-password` menambah `password_awal` (`ResetPasswordWaliResource`). `GantiPasswordRequest` menolak tanggal lahir dan kode itu.
+- Migration data `2026_12_25_100000_ganti_password_awal_wali_ke_kode_kartu.php`, bisa dibatalkan (kembali ke tanggal lahir).
+- Import murid: `laporan_gagal` (.xlsx base64) dari `TemplateMuridSheet` dengan kolom `alasan`.
+- Cakupan guru: `Murid::visibleTo()` memakai `KelasMurid::berjalan()`, `Kelas::muatDetail()` menerima user. Wali kelas yang mencatat pembayaran murid yang sudah keluar sekarang dibalas 404, sebelumnya 403.
+- `config/purify.php`, klaim `hd` di `GoogleIdTokenVerifier`, `SeederDemo` sebagai induk semua seeder contoh, dan kwitansi lunas tanpa angka berulang.
+- Kontrak: A2, A6, A7, B6, dan B7 di `PROMPT_BE_TK.md`, `docs/kontrak-api-fitur-baru.md`, dan `api.json`.
+- Test: 1.476 lolos di SQLite dan di MariaDB 11.8 (container sementara), Pint, PHPStan, `composer check:slop`, `composer audit` 0 advisori. Migration dicoba maju, mundur, dan maju lagi di MariaDB dengan data demo. Laporan 500 baris gagal: 1,3 detik, 107 KB.
+- `PendaftaranTest` memakai nama tetap untuk pendaftar kedua; nama acaknya kadang ikut cocok dengan pencarian.
 
 ### Perbaikan hasil audit 24 Desember 2026 (branch `be/perbaikan-audit-desember`)
 
