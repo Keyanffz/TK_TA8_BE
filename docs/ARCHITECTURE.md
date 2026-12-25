@@ -39,7 +39,7 @@ Semua limiter didaftarkan di `AppServiceProvider`. Alias `throttle` memakai `Bat
 
 ## Queue dan scheduler
 
-Notifikasi memakai database dan berjalan lewat queue; semuanya turunan `NotifikasiDatabase`. Jadwal ada di `routes/console.php`. Semua command punya `--dry-run` dan aman dijalankan berulang.
+Notifikasi memakai database dan berjalan lewat queue; semuanya turunan `NotifikasiDatabase`. Untuk wali murid, saluran kedua `SaluranFcm` mengirim push lewat `PushFcmService` ke HP yang terdaftar di `personal_access_tokens.fcm_token`; saluran ini hanya dipakai kalau `FCM_KREDENSIAL` diisi, dan tiap HP jadi job sendiri (`KirimPushFcm`). Jadwal ada di `routes/console.php`. Semua command punya `--dry-run` dan aman dijalankan berulang.
 
 ## Hal lain yang mudah terlewat
 

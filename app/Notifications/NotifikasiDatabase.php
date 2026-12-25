@@ -5,6 +5,8 @@ namespace App\Notifications;
 use App\Enums\JenisNotifikasi;
 use App\Enums\Role;
 use App\Models\User;
+use App\Notifications\Saluran\SaluranFcm;
+use App\Services\PushFcmService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
@@ -42,7 +44,24 @@ abstract class NotifikasiDatabase extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        // Aplikasi mobile baru untuk wali murid.
+        $lewatPush = $notifiable instanceof User && $notifiable->role === Role::WaliMurid && app(PushFcmService::class)->aktif();
+
+        return $lewatPush ? ['database', SaluranFcm::class] : ['database'];
+    }
+
+    /**
+     * Isinya melewati server Google, jadi nama anak, nominal, dan isi pengumuman tidak ikut. Rinciannya dibuka di aplikasi.
+     *
+     * @return array{judul: string, isi: string, data: array{id: string, url: string}}
+     */
+    public function toFcm(object $notifiable): array
+    {
+        return [
+            'judul' => $this->jenis()->label(),
+            'isi' => 'Buka aplikasi untuk melihat isinya.',
+            'data' => ['id' => (string) $this->id, 'url' => $this->url($notifiable)],
+        ];
     }
 
     /**

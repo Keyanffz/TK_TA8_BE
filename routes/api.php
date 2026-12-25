@@ -36,6 +36,7 @@ use App\Http\Controllers\Api\V1\Rapor\ElemenPenilaianController;
 use App\Http\Controllers\Api\V1\Rapor\RaporController;
 use App\Http\Controllers\Api\V1\TahunAjaran\TahunAjaranController;
 use App\Http\Controllers\Api\V1\Wali\AnakController;
+use App\Http\Controllers\Api\V1\Wali\PerangkatController;
 use App\Http\Controllers\Api\V1\Wali\ProfilWaliController;
 use App\Http\Controllers\Api\V1\WaliMurid\WaliMuridController;
 use Illuminate\Support\Facades\Route;
@@ -287,6 +288,7 @@ Route::middleware(['auth:sanctum', 'akun.aktif', 'password.diganti', 'throttle:a
 
     Route::middleware('role:wali_murid')->prefix('wali')->group(function () {
         Route::put('/profil', ProfilWaliController::class);
+        Route::put('/perangkat', PerangkatController::class);
         Route::post('/tambah-anak', [AnakController::class, 'tambah'])->middleware('throttle:tambah-anak');
         Route::get('/anak', [AnakController::class, 'index']);
         Route::patch('/anak/{id}', [AnakController::class, 'lengkapi'])->middleware('throttle:lengkapi-anak');

@@ -163,6 +163,22 @@ docker run --rm -v tkta8_storage:/s -v ~/backups/tkta8:/b debian:bookworm-slim t
 
 Log: `docker compose logs -f app queue scheduler fe`. Log Laravel tetap di `storage/logs` dalam volume: `docker compose exec app ls storage/logs`.
 
+## Menyalakan push aplikasi mobile
+
+Push mati sampai file akun layanan Firebase dipasang. File itu rahasia: jangan masuk repo dan jangan dikirim lewat chat.
+
+1. Salin file JSON dari Firebase ke server, lalu tulis ke volume storage dari dalam container, supaya pemiliknya `www-data` dan hanya bisa dibaca aplikasi:
+
+   ```bash
+   docker compose exec -T app sh -c 'umask 077 && mkdir -p storage/kunci && cat > storage/kunci/firebase.json' < firebase.json
+   ```
+
+2. Hapus salinan di luar container (`shred -u firebase.json`).
+3. Isi `FCM_KREDENSIAL=/app/storage/kunci/firebase.json` di `deploy/.env`, lalu `docker compose up -d`.
+4. Uji dengan mengirim pengumuman ke satu murid yang walinya memakai aplikasi. Kalau gagal, alasannya ada di `docker compose exec app php artisan queue:failed`.
+
+`storage/kunci` di luar `storage/app`, jadi tidak ikut dilayani lewat web dan tidak ikut backup unggahan.
+
 ## Rollback
 
 Kalau Docker bermasalah dan belum ada data baru yang penting:

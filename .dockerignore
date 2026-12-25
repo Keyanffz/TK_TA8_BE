@@ -9,6 +9,7 @@ storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*
 storage/framework/testing
+storage/kunci
 storage/logs/*
 storage/pail
 storage/api-docs

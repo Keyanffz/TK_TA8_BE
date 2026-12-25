@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Support\Timebox;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthService
 {
@@ -169,6 +170,20 @@ class AuthService
                 throw new BusinessRuleException('Data login akun ini baru saja diubah. Masuk lagi dengan data yang terbaru.');
             }
         }
+    }
+
+    /**
+     * Satu token FCM mewakili satu HP. Login lama di HP itu bisa tertinggal di server (keluar saat tidak ada internet),
+     * jadi tokennya dilepas dari sana supaya notifikasi satu keluarga tidak tampil di HP yang sudah dipakai akun lain.
+     */
+    public function daftarkanPerangkat(User $user, string $fcmToken): void
+    {
+        $login = $user->currentAccessToken();
+
+        DB::transaction(function () use ($login, $fcmToken): void {
+            PersonalAccessToken::query()->where('fcm_token', $fcmToken)->whereKeyNot($login->getKey())->update(['fcm_token' => null]);
+            $login->forceFill(['fcm_token' => $fcmToken])->save();
+        });
     }
 
     public function logout(User $user): void
