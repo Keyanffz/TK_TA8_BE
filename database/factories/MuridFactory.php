@@ -24,7 +24,8 @@ class MuridFactory extends Factory
         $namaDepan = $jenisKelamin === JenisKelamin::L ? fake()->firstNameMale() : fake()->firstNameFemale();
 
         return [
-            'nis' => 'TA2026'.fake()->unique()->numerify('####'),
+            // Angkatan di atas semua NIS tetap di test, supaya nomor acaknya tidak bentrok dan urutannya selalu di akhir.
+            'nis' => 'TA2036'.fake()->unique()->numerify('####'),
             'nisn' => null,
             // 3374: kode wilayah Kota Semarang di NIK.
             'nik' => '3374'.fake()->unique()->numerify('############'),
