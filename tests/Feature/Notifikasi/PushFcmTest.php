@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Notifications\PengumumanBaruNotification;
 use App\Services\PushFcmService;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
@@ -44,6 +45,12 @@ function masukDariHp(User $user, ?string $fcmToken): string
     $token->accessToken->forceFill(['fcm_token' => $fcmToken])->save();
 
     return $token->plainTextToken;
+}
+
+/** Bawaannya berhenti di 128 MB, dan proses test yang sudah menjalankan ratusan test bisa melewatinya. */
+function kerjakanAntrean(): void
+{
+    Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 0]);
 }
 
 function pushTerkirim(): array
@@ -119,7 +126,7 @@ it('satu HP yang gagal tidak menghentikan pengumuman untuk wali lain', function 
     $this->pengumuman->update(['target' => TargetPengumuman::WaliMurid, 'published_at' => now()]);
 
     KirimNotifikasiPengumuman::dispatch($this->pengumuman->id);
-    $this->artisan('queue:work', ['--stop-when-empty' => true]);
+    kerjakanAntrean();
 
     expect(array_column(pushTerkirim(), 'token'))->toEqualCanonicalizing(['token-ngawur', 'hp-ayah', 'hp-ibu'])
         ->and($this->wali->notifications()->count())->toBe(1)
@@ -134,7 +141,7 @@ it('tidak mengirim push yang menunggu di antrean setelah wali keluar', function 
     $this->wali->notifyNow(new PengumumanBaruNotification($this->pengumuman));
     $this->withToken($token)->postJson('/api/v1/auth/logout')->assertOk();
 
-    $this->artisan('queue:work', ['--stop-when-empty' => true]);
+    kerjakanAntrean();
 
     expect(pushTerkirim())->toBe([])->and(DB::table('jobs')->count())->toBe(0);
 });
