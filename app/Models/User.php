@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\LevelIzin;
 use App\Enums\ModulIzin;
+use App\Enums\Perangkat;
 use App\Enums\Role;
 use App\Enums\StatusAkun;
 use App\Enums\StatusMurid;
@@ -17,11 +18,13 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
+use Laravel\Sanctum\PersonalAccessToken;
 use LogicException;
 
 #[Fillable(['name', 'email', 'username', 'password', 'wajib_ganti_password', 'role', 'status', 'no_hp', 'avatar_path', 'email_verified_at', 'last_login_at'])]
@@ -127,6 +130,18 @@ class User extends Authenticatable
     public function waliMurid(): HasOne
     {
         return $this->hasOne(WaliMurid::class);
+    }
+
+    /**
+     * Login aplikasi mobile yang masih berlaku dan HP-nya terdaftar untuk push. Login kedaluwarsa baru dihapus malam
+     * harinya, jadi umurnya diperiksa di sini.
+     *
+     * @return MorphMany<PersonalAccessToken, $this>
+     */
+    public function tokenPush(): MorphMany
+    {
+        return $this->tokens()->where('name', Perangkat::Mobile->value)->whereNotNull('fcm_token')
+            ->where('created_at', '>', now()->subMinutes((int) config('sanctum.expiration')));
     }
 
     public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
