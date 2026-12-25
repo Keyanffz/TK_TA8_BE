@@ -27,7 +27,7 @@ Sumbernya tiga, jangan disalin ke sini:
 | `/absensi`, `/kelas/{id}/absensi-murid` | guru dan Kepala Sekolah |
 | `/pendaftaran` | Kepala Sekolah, wali (kakak/adik) |
 | `/pengaturan`, `/galeri-album` | Kepala Sekolah, izin `konten_website` |
-| `/wali/*` | wali murid: profil, anak, tambah anak |
+| `/wali/*` | wali murid: profil, anak, tambah anak, pendaftaran HP untuk push |
 
 ## Mengubah kontrak
 
