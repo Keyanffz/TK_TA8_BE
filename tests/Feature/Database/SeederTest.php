@@ -146,8 +146,11 @@ it('menyiapkan akun wali demo dengan username NIS sesuai dokumentasi', function 
     $this->postJson('/api/v1/auth/wali/login', ['username' => 'TA20260001', 'password' => SekolahDemoSeeder::PASSWORD_WALI])->assertOk();
 });
 
-it('menolak menjalankan data demo di production', function () {
+it('menolak menjalankan data demo di production, termasuk satu bagiannya saja', function (string $seeder) {
     app()->detectEnvironment(fn () => 'production');
 
-    expect(fn () => app(DemoSeeder::class)->run())->toThrow(RuntimeException::class, 'production');
-});
+    expect(fn () => app($seeder)->__invoke())->toThrow(RuntimeException::class, 'production');
+})->with(fn () => [DemoSeeder::class, ...array_map(
+    fn (string $berkas): string => 'Database\\Seeders\\Demo\\'.basename($berkas, '.php'),
+    glob(dirname(__DIR__, 3).'/database/seeders/Demo/*DemoSeeder.php') ?: [],
+)]);

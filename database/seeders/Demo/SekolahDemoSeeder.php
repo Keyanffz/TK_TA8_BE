@@ -14,7 +14,6 @@ use App\Models\TahunAjaran;
 use App\Models\User;
 use App\Models\WaliMurid;
 use App\Services\WaliMuridService;
-use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
 /**
@@ -22,7 +21,7 @@ use Illuminate\Support\Facades\Hash;
  * izin modul lewat preset: Siti Rahmawati sebagai Bendahara, Rina Kusumawati sebagai Admin Website.
  * 10 keluarga punya dua anak, 3 keluarga menautkan ayah dan ibu, 9 keluarga belum pernah login (password awal).
  */
-class SekolahDemoSeeder extends Seeder
+class SekolahDemoSeeder extends SeederDemo
 {
     /** Password akun wali demo yang sudah mengganti password awalnya. */
     public const PASSWORD_WALI = 'wali2026';
