@@ -56,7 +56,7 @@ class UserFactory extends Factory
     }
 
     /**
-     * Akun wali yang masih memakai password awal (tanggal lahir anak).
+     * Akun wali yang masih memakai password awal.
      */
     public function wajibGantiPassword(): static
     {

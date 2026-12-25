@@ -66,7 +66,7 @@ it('menyimpan NIS dalam huruf besar tanpa spasi, menerima garis miring, dan mema
         ->assertJsonPath('data.nis', '001/TA8')
         ->assertJsonPath('data.wali.0.username', '001/TA8');
 
-    $this->postJson('/api/v1/auth/wali/login', ['username' => '001/ta8', 'password' => '09032022'])->assertOk();
+    $this->postJson('/api/v1/auth/wali/login', ['username' => '001/ta8', 'password' => $murid->passwordAwalWali()])->assertOk();
     expect($this->actingAs($this->kepsek)->get("/api/v1/murid/{$murid->id}/kartu-akun")->headers->get('content-disposition'))
         ->toContain('kartu-akun-001-TA8.pdf');
 });
@@ -194,7 +194,7 @@ it('menyimpan baris valid dari tabel, membuat akun walinya, dan mengembalikan ba
     $akun = User::query()->where('username', 'TA001')->sole();
     expect($raka->fresh()?->nis)->toBe('TA001')
         ->and($salma->fresh()?->nis)->toBeNull()
-        ->and(Hash::check('14052021', (string) $akun->password))->toBeTrue();
+        ->and(Hash::check($raka->passwordAwalWali(), (string) $akun->password))->toBeTrue();
 });
 
 it('tidak menyimpan NIS apa pun kalau ada bentrok unik saat menyimpan', function () {

@@ -27,9 +27,6 @@ class SekolahDemoSeeder extends Seeder
     /** Password akun wali demo yang sudah mengganti password awalnya. */
     public const PASSWORD_WALI = 'wali2026';
 
-    /** Tanggal lahir murid terakhir di TK B2, supaya password awal akun wali yang belum dipakai bisa ditulis di dokumentasi. */
-    public const TANGGAL_LAHIR_AKUN_BELUM_DIPAKAI = '2021-11-05';
-
     private const GURU = [
         ['Siti Rahmawati, S.Pd.', 'siti.rahmawati', PresetIzin::Bendahara],
         ['Nur Aini, S.Pd.', 'nur.aini', null],
@@ -170,7 +167,6 @@ class SekolahDemoSeeder extends Seeder
     {
         $kepalaSekolah = User::query()->where('role', Role::SuperAdmin)->firstOrFail();
         $waliMuridService = app(WaliMuridService::class);
-        $murid['B'][count($murid['B']) - 1]->update(['tanggal_lahir' => self::TANGGAL_LAHIR_AKUN_BELUM_DIPAKAI]);
 
         $akun = [];
         foreach ([...$murid['A'], ...$murid['B']] as $satuMurid) {

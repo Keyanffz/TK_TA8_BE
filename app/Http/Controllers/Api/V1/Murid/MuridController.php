@@ -85,7 +85,7 @@ class MuridController extends Controller
      * Menambah murid (status aktif) tanpa NIS. Kirim sebagai `multipart/form-data` jika menyertakan foto.
      *
      * NIS diisi Kepala Sekolah lewat `PATCH /murid/{id}/nis` atau pengisian massal; saat itu murid dibuatkan akun wali
-     * (username NIS, password awal tanggal lahir anak DDMMYYYY yang wajib diganti; nama, hubungan, dan nomor HP dari
+     * (username NIS, password awal di kartu akun yang wajib diganti; nama, hubungan, dan nomor HP dari
      * kontak utama formulir). Sampai NIS diisi, `nis` null dan `wali` kosong.
      */
     public function store(SimpanMuridRequest $request, #[CurrentUser] User $user): JsonResponse
@@ -102,9 +102,6 @@ class MuridController extends Controller
     /**
      * Mengubah data murid. Status diubah lewat `PATCH /murid/{id}/status`; `status` dan `tanggal_keluar` di sini
      * ditolak 422 `VALIDATION_ERROR`.
-     *
-     * Kalau `tanggal_lahir` berubah dan akun wali otomatis murid ini belum pernah dipakai (password awal belum
-     * diganti), password awalnya ikut diganti ke tanggal lahir baru (DDMMYYYY).
      */
     public function update(SimpanMuridRequest $request, int $id, #[CurrentUser] User $user): JsonResponse
     {
@@ -126,9 +123,10 @@ class MuridController extends Controller
     }
 
     /**
-     * Kartu akun wali murid (PDF A6) untuk dicetak dan dibagikan: nama anak, kelas, NIS sebagai username, keterangan
-     * password awal, dan alamat website. Password tidak ditulis. Ditolak 422 `BUSINESS_RULE` kalau NIS belum diisi
-     * atau tidak ada akun wali aktif dengan username NIS ini. Karakter NIS yang tidak aman untuk nama file (misalnya
+     * Kartu akun wali murid (PDF A6) untuk dicetak dan dibagikan: nama anak, kelas, NIS sebagai username, password
+     * awal, dan alamat website. Password awal berupa kode acak yang tetap sama setiap kartu diunduh; wali wajib
+     * menggantinya saat login pertama, dan kodenya berlaku lagi setelah password direset. Ditolak 422 `BUSINESS_RULE`
+     * kalau NIS belum diisi atau tidak ada akun wali aktif dengan username NIS ini. Karakter NIS yang tidak aman untuk nama file (misalnya
      * garis miring) diganti `-` di nama file.
      */
     #[Response(200, 'Kartu akun PDF', mediaType: 'application/pdf', type: 'string', format: 'binary')]

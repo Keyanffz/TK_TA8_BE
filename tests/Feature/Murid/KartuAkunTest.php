@@ -23,7 +23,7 @@ it('mengunduh kartu akun wali murid sebagai PDF', function () {
         ->and(substr((string) $response->getContent(), 0, 4))->toBe('%PDF');
 });
 
-it('memuat nama anak, kelas, NIS, keterangan password awal, dan alamat login wali tanpa menulis password', function () {
+it('memuat nama anak, kelas, NIS, password awal, dan alamat login wali tanpa tanggal lahir', function () {
     $kelas = Kelas::factory()->for(TahunAjaran::factory()->aktif())->create(['nama' => 'TK A2']);
     $this->murid->kelas()->attach($kelas);
 
@@ -31,11 +31,18 @@ it('memuat nama anak, kelas, NIS, keterangan password awal, dan alamat login wal
         ->assertSee('Kirana Ayu Lestari')
         ->assertSee('TK A2')
         ->assertSee('TA20260031')
-        ->assertSee('Password awal: tanggal lahir anak (DDMMYYYY), wajib diganti saat login pertama.')
+        ->assertSee($this->murid->passwordAwalWali())
+        ->assertSee('Password awal wajib diganti saat pertama masuk.')
         ->assertSee('Masuk di: https://tkta8.test/login')
         ->assertDontSee('/mudarris/login')
         ->assertDontSee('09032022')
         ->assertDontSee('2022-03-09');
+});
+
+it('menulis username dan password yang langsung bisa dipakai masuk', function () {
+    $isi = app(KartuAkunService::class)->isi($this->murid);
+
+    $this->postJson('/api/v1/auth/wali/login', ['username' => $isi['murid']->nis, 'password' => $isi['password_awal']])->assertOk();
 });
 
 it('menolak kartu akun kalau akun wali dengan NIS itu sudah nonaktif', function () {

@@ -57,9 +57,8 @@ class MuridService
     }
 
     /**
-     * Status murid diubah lewat `StatusMuridService`, bukan di sini. Tanggal lahir yang berubah ikut mengganti
-     * password awal akun wali otomatis yang belum pernah dipakai. Log hanya menyimpan nama field yang berubah, karena
-     * isinya data pribadi anak.
+     * Status murid diubah lewat `StatusMuridService`, bukan di sini. Log hanya menyimpan nama field yang
+     * berubah, karena isinya data pribadi anak.
      *
      * @param  array<string, mixed>  $data
      */
@@ -69,7 +68,6 @@ class MuridService
 
         $this->media->denganGambar($foto, MediaService::DISK_PRIVAT, self::FOLDER_FOTO, fn (?string $fotoBaru) => DB::transaction(function () use ($murid, $data, $fotoLama, $fotoBaru, $pengubah): void {
             $murid->fill([...Arr::except($data, FormulirMurid::PERAN), 'foto_path' => $fotoBaru ?? $fotoLama]);
-            $tanggalLahirBerubah = $murid->isDirty('tanggal_lahir');
             $diubah = array_map(fn (string $kolom): string => $kolom === 'foto_path' ? 'foto' : $kolom, array_keys($murid->getDirty()));
             $murid->save();
             $diubah = [...$diubah, ...$this->orangTua->simpan($murid, Arr::only($data, FormulirMurid::PERAN))];
@@ -77,10 +75,6 @@ class MuridService
 
             if ($diubah !== []) {
                 $this->catatLog($murid, $pengubah, 'diubah', 'Mengubah', ['field' => $diubah]);
-            }
-
-            if ($tanggalLahirBerubah) {
-                $this->waliMuridService->sesuaikanPasswordAwal($murid, $pengubah);
             }
         }));
 

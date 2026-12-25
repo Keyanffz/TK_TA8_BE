@@ -101,7 +101,7 @@ final class KolomImportMurid
             'nik' => '16 digit, lihat Kartu Keluarga. Kolom sudah berformat teks supaya digit terakhir tidak berubah.',
             'jenis_kelamin' => 'L atau P, atau pilih dari daftar.',
             'tempat_lahir' => 'Kota tempat lahir.',
-            'tanggal_lahir' => 'YYYY-MM-DD, misalnya 2021-05-14 (DD/MM/YYYY dan 14 Mei 2021 juga diterima). Untuk murid aktif, ini juga password awal akun wali (DDMMYYYY) yang dibuat setelah Kepala Sekolah mengisi NIS.',
+            'tanggal_lahir' => 'YYYY-MM-DD, misalnya 2021-05-14 (DD/MM/YYYY dan 14 Mei 2021 juga diterima).',
             'agama' => 'Pilih dari daftar. Kosong diisi agama bawaan yang dipilih saat mengunggah.',
             'alamat' => 'Jalan, nomor rumah, RT/RW.',
             'desa_kelurahan' => 'Desa atau kelurahan.',

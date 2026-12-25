@@ -79,7 +79,7 @@ it('menolak menautkan sendiri anak yang sudah punya akun wali aktif', function (
 it('menolak menautkan sendiri anak yang akun walinya pernah dipakai walau akun itu nonaktif atau sudah direset', function (Closure $ubah) {
     $token = $this->akunAdik->user->createToken('web')->plainTextToken;
     $this->withToken($token)->putJson('/api/v1/auth/password', [
-        'current_password' => '09032022', 'password' => 'ayahKirana22', 'password_confirmation' => 'ayahKirana22',
+        'current_password' => $this->adik->passwordAwalWali(), 'password' => 'ayahKirana22', 'password_confirmation' => 'ayahKirana22',
     ])->assertOk();
     app('auth')->forgetGuards();
     $this->withoutToken();

@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Akun wali yang masih memakai password awal (tanggal lahir anak) hanya boleh membuka `/auth/me`, mengganti
+ * Akun wali yang masih memakai password awal dari kartu akun hanya boleh membuka `/auth/me`, mengganti
  * password, dan keluar. Route itu sengaja tidak memakai middleware ini.
  */
 class EnsurePasswordDiganti

@@ -31,8 +31,8 @@ class ProfilController extends Controller
      *
      * Hanya untuk Kepala Sekolah dan wali murid; guru tidak punya password (login lewat Google) dan ditolak 403.
      *
-     * Untuk wali murid, password baru tidak boleh sama dengan tanggal lahir anak (DDMMYYYY), dan
-     * `wajib_ganti_password` menjadi `false` setelah berhasil.
+     * Untuk wali murid, password baru tidak boleh sama dengan tanggal lahir anak (DDMMYYYY) atau password awal di
+     * kartu akun, dan `wajib_ganti_password` menjadi `false` setelah berhasil.
      */
     public function gantiPassword(GantiPasswordRequest $request, #[CurrentUser] User $user): JsonResponse
     {

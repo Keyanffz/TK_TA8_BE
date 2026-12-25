@@ -134,7 +134,7 @@ it('menyiapkan akun wali demo dengan username NIS sesuai dokumentasi', function 
         ->and($ayah->wajib_ganti_password)->toBeFalse()
         ->and($ayah->waliMurid?->murid->pluck('nis')->sort()->values()->all())->toBe(['TA20250001', 'TA20260001'])
         ->and($ibu->waliMurid?->murid->pluck('nis')->sort()->values()->all())->toBe(['TA20250001', 'TA20260001'])
-        ->and(Hash::check('05112021', (string) $belumLogin->password))->toBeTrue()
+        ->and(Hash::check((string) $belumLogin->waliMurid?->murid->sole()->passwordAwalWali(), (string) $belumLogin->password))->toBeTrue()
         ->and($belumLogin->wajib_ganti_password)->toBeTrue()
         ->and($wali('TA20250004')->status)->toBe(StatusAkun::Nonaktif)
         ->and(Murid::query()->doesntHave('waliMurid')->exists())->toBeFalse()

@@ -67,7 +67,7 @@ class AuthController extends Controller
      * Login wali murid dengan NIS anak sebagai `username` dan password.
      *
      * Role dikirim di `user.role` (selalu `wali_murid`). NIS yang tidak terdaftar, password salah, dan akun selain
-     * wali murid mendapat balasan yang sama. Password awal akun wali adalah tanggal lahir anak (DDMMYYYY). Selama
+     * wali murid mendapat balasan yang sama. Password awal akun wali tertulis di kartu akun. Selama
      * `user.wajib_ganti_password` bernilai `true`, token hanya bisa dipakai untuk `GET /auth/me`,
      * `PUT /auth/password`, dan `POST /auth/logout`; endpoint lain membalas 403 `PASSWORD_WAJIB_DIGANTI`.
      * Dibatasi 5 percobaan per menit per NIS dan IP, 20 percobaan per menit per IP, serta 10 kegagalan per jam dan 30
