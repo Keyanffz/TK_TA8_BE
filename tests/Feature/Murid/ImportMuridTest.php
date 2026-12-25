@@ -15,6 +15,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date as TanggalExcel;
@@ -142,6 +143,36 @@ it('menyimpan baris valid tanpa NIS dan akun wali, lalu mengembalikan baris gaga
         ->and(User::query()->where('role', 'wali_murid')->count())->toBe(0)
         ->and(Activity::query()->where('log_name', 'murid')->where('event', 'diimpor')->sole()->properties->all())
         ->toBe(['nama_file' => 'data-murid.xlsx', 'dibuat' => 4, 'gagal' => 1]);
+});
+
+it('mengirim laporan baris gagal sebagai Excel berkolom teks yang bisa diperbaiki lalu diimpor ulang', function () {
+    $gagal = barisMurid(['nisn' => '0211234509', 'nik' => '3374051405210009', 'jenis_kelamin' => 'X', 'kontak_utama' => 'Ayah', 'ayah_nama' => '=1+1', 'ayah_no_hp' => '081234567890']);
+    $respons = $this->actingAs($this->kepsek)->post('/api/v1/murid/import', ['file' => fileXlsx([$gagal])])->assertOk();
+
+    $path = tempnam(sys_get_temp_dir(), 'laporan-gagal');
+    file_put_contents($path, base64_decode((string) $respons->json('data.laporan_gagal'), true));
+    $spreadsheet = IOFactory::load($path);
+    $sheet = $spreadsheet->getSheetByName('Murid');
+    $kolom = array_flip(array_map(fn (mixed $judul): string => rtrim((string) $judul, '*'), $sheet->toArray()[0]));
+    $sel = fn (string $nama) => $sheet->getCell([$kolom[$nama] + 1, 2]);
+
+    expect($kolom['alasan'])->toBe(0)
+        ->and($sel('alasan')->getValue())->toBe('Jenis kelamin diisi L atau P.')
+        ->and($spreadsheet->getSheetNames())->toBe(['Murid', 'Petunjuk']);
+    foreach (['nisn' => '0211234509', 'nik' => '3374051405210009', 'ayah_no_hp' => '081234567890', 'ayah_nama' => '=1+1', 'tanggal_lahir' => '2021-05-14'] as $nama => $isi) {
+        expect($sel($nama)->getValue())->toBe($isi)->and($sel($nama)->getDataType())->toBe(DataType::TYPE_STRING);
+    }
+    foreach (['nisn', 'nik', 'ayah_no_hp', 'tanggal_lahir'] as $nama) {
+        expect($sel($nama)->getStyle()->getNumberFormat()->getFormatCode())->toBe('@');
+    }
+    expect($sel('jenis_kelamin')->getDataValidation()->getType())->toBe(DataValidation::TYPE_LIST);
+
+    $sel('jenis_kelamin')->setValue('L');
+    (new Xlsx($spreadsheet))->save($path);
+    $this->post('/api/v1/murid/import', ['file' => new UploadedFile($path, 'gagal.xlsx', null, null, true)])
+        ->assertOk()->assertJsonPath('data.dibuat', 1)->assertJsonPath('data.laporan_gagal', null);
+    expect(Murid::query()->sole()->nik)->toBe('3374051405210009')
+        ->and(OrangTua::query()->where('peran', 'ayah')->sole()->no_hp)->toBe('081234567890');
 });
 
 it('membaca tanggal berformat Excel dan CSV berpemisah titik koma', function () {

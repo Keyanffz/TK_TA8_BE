@@ -18,15 +18,26 @@ use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 /**
  * Sheet Murid template import: judul kolom (kolom wajib diberi `*`), kolom teks, dan dropdown untuk kolom pilihan
  * yang merujuk daftar di sheet Petunjuk. Dropdown tidak memaksa: import tetap menerima kode dan memeriksa nilainya.
+ * Laporan baris gagal memakai sheet yang sama dengan isi baris itu dan kolom `alasan` di depan, yang diabaikan import.
+ *
+ * @phpstan-import-type BarisPratinjau from ImportMuridService
  */
 class TemplateMuridSheet implements FromArray, ShouldAutoSize, WithColumnFormatting, WithEvents, WithHeadings, WithTitle
 {
     /**
-     * @return list<list<string>>
+     * @param  list<BarisPratinjau>  $gagal
+     */
+    public function __construct(private readonly array $gagal = []) {}
+
+    /**
+     * @return list<list<string|null>>
      */
     public function array(): array
     {
-        return [];
+        return array_map(
+            fn (array $baris): array => [implode(' ', $baris['alasan']), ...array_map(fn (string $kolom): ?string => $baris['data'][$kolom] ?? null, array_keys(KolomImportMurid::petunjuk()))],
+            $this->gagal,
+        );
     }
 
     public function title(): string
@@ -39,7 +50,7 @@ class TemplateMuridSheet implements FromArray, ShouldAutoSize, WithColumnFormatt
      */
     public function headings(): array
     {
-        return array_map(KolomImportMurid::judul(...), array_keys(KolomImportMurid::petunjuk()));
+        return [...($this->gagal === [] ? [] : ['alasan']), ...array_map(KolomImportMurid::judul(...), array_keys(KolomImportMurid::petunjuk()))];
     }
 
     /**
@@ -82,7 +93,7 @@ class TemplateMuridSheet implements FromArray, ShouldAutoSize, WithColumnFormatt
 
     private function rentang(string $kolom): string
     {
-        $huruf = Coordinate::stringFromColumnIndex((int) array_search($kolom, array_keys(KolomImportMurid::petunjuk()), true) + 1);
+        $huruf = Coordinate::stringFromColumnIndex((int) array_search($kolom, array_keys(KolomImportMurid::petunjuk()), true) + ($this->gagal === [] ? 1 : 2));
 
         return "{$huruf}2:{$huruf}".(ImportMuridService::MAKSIMAL_BARIS + 1);
     }
