@@ -52,7 +52,7 @@ it('memberi token dan data user sesuai kontrak A7 saat guru login dengan Google'
 it('membolehkan Kepala Sekolah login dengan Google', function () {
     $kepsek = buatKepalaSekolah();
 
-    $this->postJson('/api/v1/auth/staff/google', ['credential' => idTokenGoogle(['email' => $kepsek->email]), 'perangkat' => 'mobile'])
+    $this->postJson('/api/v1/auth/staff/google', ['credential' => idTokenGoogle(['email' => $kepsek->email, 'hd' => 'tkta8.test']), 'perangkat' => 'mobile'])
         ->assertOk()
         ->assertJsonPath('data.user.role', 'super_admin')
         ->assertJsonPath('data.user.izin.keuangan', 'kelola')
@@ -67,6 +67,19 @@ it('mencocokkan email tanpa membedakan huruf besar', function () {
     $this->postJson('/api/v1/auth/staff/google', ['credential' => idTokenGoogle(['email' => 'Nur.Aini@Gmail.com'])])
         ->assertOk()
         ->assertJsonPath('data.user.id', $guru->id);
+});
+
+it('menolak login Google pertama dengan email di luar Gmail dan Google Workspace', function () {
+    $guru = guruBeremail('nur.aini@yahoo.com');
+    $token = ['credential' => idTokenGoogle(['email' => 'nur.aini@yahoo.com'])];
+
+    $this->postJson('/api/v1/auth/staff/google', $token)
+        ->assertStatus(422)
+        ->assertJsonPath('errors.credential', ['Akun Google ini memakai email di luar Gmail dan Google Workspace. Minta Kepala Sekolah mendaftarkan alamat Gmail Anda.']);
+    expect($guru->fresh()?->google_sub)->toBeNull()->and($guru->tokens()->count())->toBe(0);
+
+    $guru->forceFill(['google_sub' => SUB_GOOGLE])->save();
+    $this->postJson('/api/v1/auth/staff/google', $token)->assertOk();
 });
 
 it('menerima login berikutnya dari akun Google yang sama', function () {

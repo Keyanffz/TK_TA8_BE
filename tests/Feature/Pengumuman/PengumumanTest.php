@@ -95,7 +95,7 @@ it('tidak menampilkan daftar murid sasaran ke wali murid', function () {
 it('menerbitkan pengumuman untuk kelas yang diampu guru dan memberi tahu wali serta guru kelas itu', function () {
     $response = $this->actingAs($this->buAini->user)->postJson('/api/v1/pengumuman', [
         'judul' => 'Membawa botol plastik bekas',
-        'isi' => '<p>Mohon anak membawa <strong>satu botol</strong> plastik bekas.</p><script>alert(1)</script>',
+        'isi' => '<p>Mohon anak membawa <strong>satu botol</strong> plastik bekas.</p><script>alert(1)</script><img src="https://pelacak.example/a.png">',
         'target' => 'kelas',
         'kelas_ids' => [$this->kelasA1->id],
         'publish' => true,

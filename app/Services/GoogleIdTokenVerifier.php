@@ -32,7 +32,7 @@ class GoogleIdTokenVerifier
     private const PESAN_GOOGLE_TIDAK_TERJANGKAU = 'Login Google sedang tidak bisa diproses. Coba lagi beberapa saat lagi.';
 
     /**
-     * @return array{sub: string, email: string, email_verified: bool}|null null kalau token tidak sah untuk aplikasi ini
+     * @return array{sub: string, email: string, email_verified: bool, dikelola_google: bool}|null null kalau token tidak sah untuk aplikasi ini
      *
      * @throws LayananTidakTersediaException
      */
@@ -64,10 +64,13 @@ class GoogleIdTokenVerifier
             return null;
         }
 
+        $email = User::normalkanEmail((string) $klaim->email);
+
         return [
             'sub' => (string) $klaim->sub,
-            'email' => User::normalkanEmail((string) $klaim->email),
+            'email' => $email,
             'email_verified' => ($klaim->email_verified ?? false) === true,
+            'dikelola_google' => str_ends_with($email, '@gmail.com') || filled($klaim->hd ?? null),
         ];
     }
 
