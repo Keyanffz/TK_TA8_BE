@@ -41,6 +41,20 @@ it('menolak token yang tidak dipakai lebih dari satu hari walau belum 30 hari', 
         ->assertJsonPath('code', 'UNAUTHENTICATED');
 });
 
+it('membiarkan token mobile tidak dipakai lebih dari satu hari, tetapi tidak lebih dari 30 hari sejak login', function () {
+    $guru = buatGuru();
+    $token = $guru->user->createToken('mobile')->plainTextToken;
+
+    $this->travel(29)->days();
+    $this->withToken($token)->getJson('/api/v1/auth/me')->assertOk();
+
+    $this->travel(2)->days();
+    $this->app['auth']->forgetGuards();
+    $this->withToken($token)->getJson('/api/v1/auth/me')
+        ->assertUnauthorized()
+        ->assertJsonPath('code', 'UNAUTHENTICATED');
+});
+
 it('logout hanya mencabut token yang sedang dipakai', function () {
     $guru = buatGuru();
     $tokenWeb = $guru->user->createToken('web')->plainTextToken;
