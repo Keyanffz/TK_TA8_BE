@@ -40,11 +40,13 @@
     </table>
 
     <table class="jumlah">
-        <tr><td>Nominal</td><td style="text-align: right;">{{ \App\Support\Rupiah::format($tagihan->nominal) }}</td></tr>
         @if ($tagihan->potongan > 0)
+            <tr><td>Nominal</td><td style="text-align: right;">{{ \App\Support\Rupiah::format($tagihan->nominal) }}</td></tr>
             <tr><td>Potongan</td><td style="text-align: right;">- {{ \App\Support\Rupiah::format($tagihan->potongan) }}</td></tr>
         @endif
-        <tr><td>Total tagihan</td><td style="text-align: right;">{{ \App\Support\Rupiah::format($tagihan->total) }}</td></tr>
+        @if ($pembayaran->jumlah !== $tagihan->total)
+            <tr><td>Total tagihan</td><td style="text-align: right;">{{ \App\Support\Rupiah::format($tagihan->total) }}</td></tr>
+        @endif
         @if ($dibayarSebelumnya > 0)
             <tr><td>Sudah dibayar sebelumnya</td><td style="text-align: right;">{{ \App\Support\Rupiah::format($dibayarSebelumnya) }}</td></tr>
         @endif
