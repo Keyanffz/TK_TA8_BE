@@ -20,7 +20,8 @@ class PengumumanBaruNotification extends NotifikasiDatabase
     {
         $this->pengumumanId = $pengumuman->id;
         $this->judulPengumuman = $pengumuman->judul;
-        $teks = html_entity_decode(strip_tags(str_replace(['</p>', '<br>', '<br/>', '<br />'], ' ', $pengumuman->isi)), ENT_QUOTES | ENT_HTML5);
+        $berspasi = (string) preg_replace('#</(p|li|h2|h3|blockquote)>|<(br|hr)\s*/?>#', ' ', $pengumuman->isi);
+        $teks = html_entity_decode(strip_tags($berspasi), ENT_QUOTES | ENT_HTML5);
         $this->cuplikan = Str::limit(Str::squish($teks), self::PANJANG_CUPLIKAN);
     }
 
