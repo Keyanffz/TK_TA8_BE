@@ -47,32 +47,33 @@ class KelasController extends Controller
     }
 
     /**
-     * Detail kelas beserta murid di dalamnya.
+     * Detail kelas beserta murid di dalamnya. Murid yang sudah pindah atau keluar dari kelas ini hanya tampil untuk Kepala
+     * Sekolah dan pemegang izin lihat data murid.
      */
-    public function show(int $id): JsonResponse
+    public function show(int $id, #[CurrentUser] User $user): JsonResponse
     {
         $kelas = Kelas::query()->findOrFail($id);
         Jangkauan::pastikanTerlihat($kelas);
 
-        return ApiResponse::success(new KelasDetailResource($kelas->muatDetail()));
+        return ApiResponse::success(new KelasDetailResource($kelas->muatDetail($user)));
     }
 
-    public function store(SimpanKelasRequest $request): JsonResponse
+    public function store(SimpanKelasRequest $request, #[CurrentUser] User $user): JsonResponse
     {
         $kelas = $this->kelasService->buat($request->validated());
 
-        return ApiResponse::success(new KelasDetailResource($kelas->muatDetail()), "Kelas {$kelas->nama} dibuat.", status: 201);
+        return ApiResponse::success(new KelasDetailResource($kelas->muatDetail($user)), "Kelas {$kelas->nama} dibuat.", status: 201);
     }
 
     /**
      * Mengubah data kelas. Kapasitas tidak bisa di bawah jumlah murid aktif, dan tahun ajaran tidak bisa
      * diganti setelah kelas berisi murid.
      */
-    public function update(SimpanKelasRequest $request, int $id): JsonResponse
+    public function update(SimpanKelasRequest $request, int $id, #[CurrentUser] User $user): JsonResponse
     {
         $kelas = $this->kelasService->perbarui(Kelas::query()->findOrFail($id), $request->validated());
 
-        return ApiResponse::success(new KelasDetailResource($kelas->muatDetail()), 'Data kelas tersimpan.');
+        return ApiResponse::success(new KelasDetailResource($kelas->muatDetail($user)), 'Data kelas tersimpan.');
     }
 
     /**

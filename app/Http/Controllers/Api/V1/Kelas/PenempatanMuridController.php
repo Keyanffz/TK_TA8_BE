@@ -21,11 +21,11 @@ class PenempatanMuridController extends Controller
      * Menempatkan murid aktif ke kelas. Ditolak jika melebihi kapasitas atau murid sudah punya kelas
      * di tahun ajaran yang sama.
      */
-    public function tempatkan(TempatkanMuridRequest $request, int $id, KelasService $kelasService): JsonResponse
+    public function tempatkan(TempatkanMuridRequest $request, int $id, KelasService $kelasService, #[CurrentUser] User $user): JsonResponse
     {
         $kelas = $kelasService->tempatkanMurid(Kelas::query()->findOrFail($id), $request->muridIds());
 
-        return ApiResponse::success(new KelasDetailResource($kelas->muatDetail()), count($request->muridIds())." murid ditempatkan di {$kelas->nama}.");
+        return ApiResponse::success(new KelasDetailResource($kelas->muatDetail($user)), count($request->muridIds())." murid ditempatkan di {$kelas->nama}.");
     }
 
     /**

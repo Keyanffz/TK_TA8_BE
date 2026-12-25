@@ -10,7 +10,8 @@ use Illuminate\Http\Request;
 
 /**
  * Detail kelas (`Kelas::muatDetail()`): bentuk daftar ditambah semua murid yang pernah ditempatkan, termasuk
- * yang penempatannya sudah selesai (`status_kelas` selain `aktif`).
+ * yang penempatannya sudah selesai (`status_kelas` selain `aktif`). Guru tanpa izin data murid hanya mendapat murid yang
+ * sekarang duduk di kelasnya.
  *
  * @mixin Kelas
  */

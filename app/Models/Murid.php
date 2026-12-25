@@ -87,7 +87,8 @@ class Murid extends Model
     }
 
     /**
-     * Kepala Sekolah: semua murid. Guru: murid di kelas yang diampu pada tahun ajaran aktif.
+     * Kepala Sekolah: semua murid. Guru: murid yang sedang duduk di kelas yang diampu pada tahun ajaran aktif
+     * (`KelasMurid::berjalan()`), jadi murid yang pindah atau keluar tidak terlihat lagi.
      * Wali murid: anaknya sendiri.
      *
      * @param  Builder<self>  $query
@@ -96,7 +97,8 @@ class Murid extends Model
     {
         match ($user->role) {
             Role::SuperAdmin => null,
-            Role::Guru => $query->whereHas('kelas', fn (Builder $kelas) => $kelas->diampuOleh($user)),
+            Role::Guru => $query->whereHas('kelasMurid', fn (Builder $penempatan) => $penempatan->berjalan()
+                ->whereHas('kelas', fn (Builder $kelas) => $kelas->diampuOleh($user))),
             Role::WaliMurid => $query->whereHas('waliMurid', fn (Builder $wali) => $wali->where('user_id', $user->id)),
         };
     }

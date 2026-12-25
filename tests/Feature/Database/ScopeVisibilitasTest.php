@@ -53,6 +53,26 @@ it('memperlihatkan ke guru hanya murid kelas yang diampu pada tahun ajaran aktif
         ->and(Murid::query()->visibleTo($this->buNurul->user)->pluck('id')->all())->toBe([$this->bima->id]);
 });
 
+it('menyembunyikan murid dari guru setelah murid itu keluar, pindah, atau lulus, tetapi tidak setelah diproses naik kelas', function (string $statusKelas, string $status, bool $terlihat) {
+    $tagihan = Tagihan::factory()->for($this->aisyah)->create();
+    $this->aisyah->kelasMurid()->update(['status' => $statusKelas]);
+    $this->aisyah->update(['status' => $status]);
+
+    $guru = $this->buAini->user;
+    expect(Murid::query()->visibleTo($guru)->exists())->toBe($terlihat)
+        ->and(Tagihan::query()->visibleTo($guru)->whereKey($tagihan->id)->exists())->toBe($terlihat)
+        ->and(Murid::query()->visibleTo($this->kepsek)->whereKey($this->aisyah->id)->exists())->toBeTrue();
+
+    $this->actingAs($guru)->getJson("/api/v1/murid/{$this->aisyah->id}")->assertStatus($terlihat ? 200 : 404);
+    $this->getJson("/api/v1/kelas/{$this->kelasA1->id}")->assertOk()->assertJsonCount($terlihat ? 1 : 0, 'data.murid');
+    $this->actingAs($this->kepsek)->getJson("/api/v1/kelas/{$this->kelasA1->id}")->assertJsonCount(1, 'data.murid');
+})->with([
+    'pindah sekolah' => ['keluar', 'pindah', false],
+    'dikeluarkan dari kelas' => ['keluar', 'aktif', false],
+    'lulus' => ['lulus', 'lulus', false],
+    'naik kelas' => ['naik', 'aktif', true],
+]);
+
 it('memperlihatkan ke wali murid hanya anaknya sendiri', function () {
     expect(Murid::query()->visibleTo($this->ibuAisyah->user)->pluck('id')->all())->toBe([$this->aisyah->id])
         ->and(Murid::query()->visibleTo(WaliMurid::factory()->create()->user)->count())->toBe(0);
