@@ -53,6 +53,7 @@ REST API untuk sistem informasi TK Tarbiyatul Athfal 8. Dipakai oleh frontend Ne
 | Caddyfile sendiri untuk image Docker, hanya `index.php` yang dijalankan (branch `be/docker-caddyfile`) | Selesai, menunggu review; test SQLite (1328 lolos), Pint, PHPStan, `check:slop`, build image dan uji curl ke container; lihat Changelog |
 | Perbaikan hasil audit 24 Desember 2026 (branch `be/perbaikan-audit-desember`) | Selesai, menunggu review; test SQLite dan MariaDB 11.8, Pint, PHPStan, `check:slop`, `composer audit`, migrate/rollback dengan data uji, uji HTTP dan Caddyfile di container; lihat Changelog |
 | Sisa temuan audit Desember: kode acak di kartu akun, laporan gagal import .xlsx, cakupan guru, dan temuan ringan (branch `be/temuan-sisa-desember`; FE `fe/temuan-sisa-desember`) | Selesai, menunggu review; lihat Changelog |
+| Token aplikasi mobile bertahan 30 hari tanpa dipakai (branch `be/token-mobile-30-hari`) | Selesai, disetujui pemilik repo; belum di-merge |
 
 Endpoint yang sudah ada (prefix `/api/v1`):
 
@@ -870,7 +871,7 @@ Middleware:
 
 ## Auth dan akun
 
-- Token Sanctum dikirim sebagai `Authorization: Bearer`, berlaku 30 hari sejak login dan ditolak setelah 1 hari tidak dipakai (`sanctum.batas_tidak_dipakai`, callback `Sanctum::authenticateAccessTokensUsing` di `AppServiceProvider`), nama token = `perangkat` (`web` | `mobile`). Logout mencabut token yang sedang dipakai; ganti password mencabut token lain; reset password dan penonaktifan akun mencabut semua token.
+- Token Sanctum dikirim sebagai `Authorization: Bearer`, berlaku 30 hari sejak login dan ditolak setelah 1 hari tidak dipakai untuk token `web` atau 30 hari untuk token `mobile` (`sanctum.batas_tidak_dipakai` dan `batas_tidak_dipakai_mobile`, callback `Sanctum::authenticateAccessTokensUsing` di `AppServiceProvider`), nama token = `perangkat` (`web` | `mobile`). Logout mencabut token yang sedang dipakai; ganti password mencabut token lain; reset password dan penonaktifan akun mencabut semua token.
 - Login Google (`POST /auth/staff/google`) untuk guru dan Kepala Sekolah: `AuthService::loginGoogle()` memakai `GoogleIdTokenVerifier`, mencocokkan email dari token dengan akun yang ada (tidak pernah membuat akun), menyimpan `users.google_sub` saat login pertama, dan menolak akun Google lain dengan email yang sama. Guru hanya bisa login dengan cara ini.
 - Login password (`POST /auth/staff/login`) hanya untuk Kepala Sekolah. Email tidak terdaftar, password salah, akun guru, dan akun wali murid mendapat pesan yang sama ("Email atau password salah."). Status akun baru dicek setelah password benar.
 - Login wali (`POST /auth/wali/login`) dengan NIS anak sebagai username (dinormalkan ke huruf besar tanpa spasi). NIS tidak terdaftar, password salah, dan akun bukan wali mendapat pesan yang sama ("NIS atau password salah."). Status dicek setelah password benar. Akun wali tidak punya email.
@@ -1120,6 +1121,15 @@ Diambil selama Fase 3:
   Total 61 akun wali: 44 sudah dipakai, 10 wajib ganti password (`TA20250022`–`TA20250030` dan `TA20270001`), 7 nonaktif (`TA20250004`–`TA20250010`, akun otomatis adik yang ditambahkan ke akun kakaknya). Nama wali dan tanggal lahir anak diacak faker setiap seeding. Token Tinker untuk wali tidak diperlukan lagi.
 
 ## Changelog
+
+### Token aplikasi mobile bertahan 30 hari tanpa dipakai (branch `be/token-mobile-30-hari`)
+
+Dibutuhkan aplikasi Flutter wali murid (`TK_TA8_Mobile`): dengan batas 1 hari, wali harus login lagi setiap kali sehari tidak membuka aplikasi. Pemilik repo menyetujui batas terpisah untuk token `mobile` pada 25 Desember 2026. Token `web` tetap 1 hari, dan batas 30 hari sejak login berlaku untuk keduanya.
+
+- `config/sanctum.php`: kunci `batas_tidak_dipakai_mobile` (menit, 30 hari).
+- `app/Providers/AppServiceProvider.php`: callback `Sanctum::authenticateAccessTokensUsing()` memilih batas dari nama token. Nama selain `mobile` memakai batas web.
+- `tests/Feature/Auth/SesiDanProfilTest.php`: token `mobile` tetap sah setelah 29 hari tidak dipakai dan ditolak di hari ke-31 sejak login.
+- `PROMPT_BE_TK.md` B7, `docs/API.md`, bagian "Auth dan akun" di file ini. Bentuk request dan respons tidak berubah, jadi `api.json` tidak diekspor ulang.
 
 ### Sisa temuan audit Desember (branch `be/temuan-sisa-desember`)
 

@@ -8,7 +8,7 @@ Sumbernya tiga, jangan disalin ke sini:
 
 ## Yang berlaku di semua endpoint
 
-- Base URL `/api/v1`, header `Authorization: Bearer <token>` (Sanctum). Token berlaku 30 hari dan ditolak kalau tidak dipakai sehari.
+- Base URL `/api/v1`, header `Authorization: Bearer <token>` (Sanctum). Token berlaku 30 hari sejak login. Token `web` juga ditolak kalau tidak dipakai sehari; token `mobile` tidak punya batas itu selama 30 harinya belum habis.
 - Sukses: `{ success, message, data, meta }`. Error: `{ success, message, code, errors }`; daftar `code` di A7.
 - Data milik orang lain: 404. Tanpa role atau izin: 403 dengan pesan izin yang perlu diminta.
 - 429 selalu membawa `Retry-After`. Angka batasnya di B7.

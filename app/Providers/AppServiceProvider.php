@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Enums\KodeError;
+use App\Enums\Perangkat;
 use App\Http\Requests\Auth\LoginWaliRequest;
 use App\Http\Requests\Pendaftaran\StatusPendaftaranPublikRequest;
 use App\Models\User;
@@ -95,10 +96,11 @@ class AppServiceProvider extends ServiceProvider
 
         Password::defaults(fn () => Password::min(self::PANJANG_MINIMAL_PASSWORD)->letters()->numbers());
 
-        Sanctum::authenticateAccessTokensUsing(
-            fn (PersonalAccessToken $token, bool $sah): bool => $sah
-                && ($token->last_used_at ?? $token->created_at)->gt(now()->subMinutes((int) config('sanctum.batas_tidak_dipakai'))),
-        );
+        Sanctum::authenticateAccessTokensUsing(function (PersonalAccessToken $token, bool $sah): bool {
+            $batas = $token->name === Perangkat::Mobile->value ? 'sanctum.batas_tidak_dipakai_mobile' : 'sanctum.batas_tidak_dipakai';
+
+            return $sah && ($token->last_used_at ?? $token->created_at)->gt(now()->subMinutes((int) config($batas)));
+        });
 
         // Tanpa ini, Resource yang relasinya di-eager load ditulis `allOf: [$ref, { required: [...] }]`, dan
         // openapi-typescript menerjemahkan bagian kedua menjadi `Record<string, never>` sehingga semua field
