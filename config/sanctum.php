@@ -56,6 +56,9 @@ return [
     // tidak tetap masuk sampai 30 hari. Dibaca callback di AppServiceProvider.
     'batas_tidak_dipakai' => 60 * 24,
 
+    // Untuk token bernama `mobile`: disimpan terenkripsi di HP pribadi, bukan di browser yang dipakai bergantian.
+    'batas_tidak_dipakai_mobile' => 60 * 24 * 30,
+
     /*
     |--------------------------------------------------------------------------
     | Routes
