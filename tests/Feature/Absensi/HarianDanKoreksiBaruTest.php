@@ -195,7 +195,7 @@ it('mencatat absen masuk tanpa waktu, lokasi, dan foto untuk hari yang belum pun
         ->assertJsonPath('data.peserta.1.masuk.dikoreksi_oleh.id', $this->kepsek->id);
 })->with([
     'hari ini sebelum jam masuk tutup' => ['2026-10-02', 'hadir'],
-    'hari kerja yang sudah lewat' => ['2026-09-29', 'terlambat'],
+    'hari kerja yang sudah melalui' => ['2026-09-29', 'terlambat'],
 ]);
 
 it('menolak mencatat absen masuk baru yang melanggar aturan, tanpa menyimpan apa pun', function (Closure $isian, string $pesan) {
@@ -212,10 +212,10 @@ it('menolak mencatat absen masuk baru yang melanggar aturan, tanpa menyimpan apa
 })->with([
     'wali murid' => [fn ($test) => isianKoreksiBaru(User::factory()->waliMurid()->create()), 'Akun ini bukan peserta absensi. Absensi hanya untuk guru aktif dan Kepala Sekolah.'],
     'guru nonaktif' => [fn ($test) => isianKoreksiBaru($test->fitri), 'Akun ini bukan peserta absensi. Absensi hanya untuk guru aktif dan Kepala Sekolah.'],
-    'besok' => [fn ($test) => isianKoreksiBaru($test->dwi, ['tanggal' => '2026-10-03']), 'Tanggal 3 Oktober 2026 belum tiba. Absensi hanya bisa dicatat untuk hari ini atau sebelumnya.'],
+    'besok' => [fn ($test) => isianKoreksiBaru($test->dwi, ['tanggal' => '2026-10-03']), 'Tanggal 3 Oktober 2026 belum tiba. Absensi hanya dapat dicatat untuk hari ini atau sebelumnya.'],
     'sebelum tanggal mulai' => [fn ($test) => isianKoreksiBaru($test->dwi, ['tanggal' => '2026-08-31']), 'Absensi baru berlaku mulai 1 September 2026.'],
-    'bukan hari kerja' => [fn ($test) => isianKoreksiBaru($test->dwi, ['tanggal' => '2026-09-27']), 'Minggu, 27 September 2026 bukan hari kerja, jadi tidak ada absensi.'],
-    'tanggal libur' => [fn ($test) => isianKoreksiBaru($test->dwi, ['tanggal' => '2026-09-30']), '30 September 2026 termasuk tanggal libur, jadi tidak ada absensi.'],
+    'bukan hari kerja' => [fn ($test) => isianKoreksiBaru($test->dwi, ['tanggal' => '2026-09-27']), 'Minggu, 27 September 2026 bukan hari kerja sehingga tidak ada absensi.'],
+    'tanggal libur' => [fn ($test) => isianKoreksiBaru($test->dwi, ['tanggal' => '2026-09-30']), '30 September 2026 termasuk tanggal libur sehingga tidak ada absensi.'],
     'sudah absen masuk' => [fn ($test) => isianKoreksiBaru($test->nur, ['tanggal' => '2026-10-01']), 'Absen masuk Nur Aini, S.Pd. tanggal 1 Oktober 2026 sudah tercatat. Koreksi status absensi yang sudah ada.'],
     'sudah ditandai tidak hadir' => [fn ($test) => isianKoreksiBaru($test->dwi, ['tanggal' => '2026-10-01']), 'Absen masuk Dwi Prasetyo tanggal 1 Oktober 2026 sudah tercatat. Koreksi status absensi yang sudah ada.'],
 ]);
@@ -244,7 +244,7 @@ it('menjelaskan status yang tidak cocok dengan jenis absen', function (array $ub
         ->assertStatus(422)
         ->assertJsonPath('errors.status.0', $pesan);
 })->with([
-    'absen pulang dengan status' => [['jenis' => 'pulang', 'tanggal' => '2026-10-01'], 'Absen pulang tidak punya status. Kosongkan status.'],
+    'absen pulang dengan status' => [['jenis' => 'pulang', 'tanggal' => '2026-10-01'], 'Absen pulang tidak memiliki status. Kosongkan status.'],
     'absen masuk tanpa status' => [['status' => null], 'Status wajib diisi untuk absen masuk.'],
 ]);
 
@@ -353,12 +353,12 @@ it('menolak mencatat absen pulang yang melanggar aturan, tanpa menyimpan apa pun
 })->with([
     'wali murid' => [fn ($test) => isianKoreksiPulang(User::factory()->waliMurid()->create()), 'Akun ini bukan peserta absensi. Absensi hanya untuk guru aktif dan Kepala Sekolah.'],
     'guru nonaktif' => [fn ($test) => isianKoreksiPulang($test->fitri), 'Akun ini bukan peserta absensi. Absensi hanya untuk guru aktif dan Kepala Sekolah.'],
-    'besok' => [fn ($test) => isianKoreksiPulang($test->nur, ['tanggal' => '2026-10-03']), 'Tanggal 3 Oktober 2026 belum tiba. Absensi hanya bisa dicatat untuk hari ini atau sebelumnya.'],
+    'besok' => [fn ($test) => isianKoreksiPulang($test->nur, ['tanggal' => '2026-10-03']), 'Tanggal 3 Oktober 2026 belum tiba. Absensi hanya dapat dicatat untuk hari ini atau sebelumnya.'],
     'sebelum tanggal mulai' => [fn ($test) => isianKoreksiPulang($test->nur, ['tanggal' => '2026-08-31']), 'Absensi baru berlaku mulai 1 September 2026.'],
-    'bukan hari kerja' => [fn ($test) => isianKoreksiPulang($test->nur, ['tanggal' => '2026-09-27']), 'Minggu, 27 September 2026 bukan hari kerja, jadi tidak ada absensi.'],
-    'tanggal libur' => [fn ($test) => isianKoreksiPulang($test->nur, ['tanggal' => '2026-09-30']), '30 September 2026 termasuk tanggal libur, jadi tidak ada absensi.'],
-    'belum ada absen masuk' => [fn ($test) => isianKoreksiPulang($test->kepsek), 'Absen masuk Hj. Umi Kulsum, S.Pd. tanggal 1 Oktober 2026 belum tercatat. Catat absen masuknya dulu sebelum absen pulang.'],
-    'absen masuk tidak hadir' => [fn ($test) => isianKoreksiPulang($test->dwi), 'Absen masuk Dwi Prasetyo tanggal 1 Oktober 2026 tercatat tidak hadir. Koreksi absen masuknya menjadi hadir atau terlambat dulu sebelum absen pulang.'],
+    'bukan hari kerja' => [fn ($test) => isianKoreksiPulang($test->nur, ['tanggal' => '2026-09-27']), 'Minggu, 27 September 2026 bukan hari kerja sehingga tidak ada absensi.'],
+    'tanggal libur' => [fn ($test) => isianKoreksiPulang($test->nur, ['tanggal' => '2026-09-30']), '30 September 2026 termasuk tanggal libur sehingga tidak ada absensi.'],
+    'belum ada absen masuk' => [fn ($test) => isianKoreksiPulang($test->kepsek), 'Absen masuk Hj. Umi Kulsum, S.Pd. tanggal 1 Oktober 2026 belum tercatat. Catat absen masuknya terlebih dahulu sebelum absen pulang.'],
+    'absen masuk tidak hadir' => [fn ($test) => isianKoreksiPulang($test->dwi), 'Absen masuk Dwi Prasetyo tanggal 1 Oktober 2026 tercatat tidak hadir. Koreksi absen masuknya menjadi hadir atau terlambat terlebih dahulu sebelum absen pulang.'],
     'sudah absen pulang' => [fn ($test) => isianKoreksiPulang($test->nur), 'Absen pulang Nur Aini, S.Pd. tanggal 1 Oktober 2026 sudah tercatat.'],
 ]);
 

@@ -36,7 +36,7 @@ class JenisTagihanService
         $jenisTagihan->fill($data);
 
         if ($jenisTagihan->isDirty(['tahun_ajaran_id', 'periode']) && $jenisTagihan->tagihan()->exists()) {
-            throw new BusinessRuleException("Jenis tagihan {$jenisTagihan->getOriginal('nama')} sudah dipakai di tagihan sehingga tahun ajaran dan periodenya tidak bisa diganti. Buat jenis tagihan baru.");
+            throw new BusinessRuleException("Jenis tagihan {$jenisTagihan->getOriginal('nama')} sudah digunakan di tagihan sehingga tahun ajaran dan periodenya tidak dapat diganti. Buat jenis tagihan baru.");
         }
 
         $berubah = array_keys($jenisTagihan->getDirty());
@@ -55,7 +55,7 @@ class JenisTagihanService
     public function hapus(JenisTagihan $jenisTagihan, User $pelaku): void
     {
         if ($jenisTagihan->tagihan()->exists() || $jenisTagihan->keringanan()->exists()) {
-            throw new BusinessRuleException("Jenis tagihan {$jenisTagihan->nama} sudah dipakai di tagihan atau keringanan sehingga tidak bisa dihapus. Nonaktifkan saja supaya tidak dipakai lagi.");
+            throw new BusinessRuleException("Jenis tagihan {$jenisTagihan->nama} sudah digunakan di tagihan atau keringanan sehingga tidak dapat dihapus. Nonaktifkan saja agar tidak digunakan lagi.");
         }
 
         $jenisTagihan->delete();

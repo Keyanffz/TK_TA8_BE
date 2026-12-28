@@ -58,7 +58,7 @@ it('menolak kartu akun murid yang NIS-nya belum diisi', function () {
 
     $this->actingAs($this->kepsek)->getJson("/api/v1/murid/{$murid->id}/kartu-akun")
         ->assertStatus(422)
-        ->assertJsonPath('message', 'NIS Bima belum diisi Kepala Sekolah, jadi akun walinya belum dibuat.');
+        ->assertJsonPath('message', 'NIS Bima belum diisi Kepala Sekolah sehingga akun walinya belum dibuat.');
 });
 
 it('hanya Kepala Sekolah yang bisa mengunduh kartu akun', function () {

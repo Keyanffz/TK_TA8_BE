@@ -66,7 +66,7 @@ class GuruController extends Controller
 
         return ApiResponse::success(
             new GuruResource($guru),
-            "Akun guru {$guru->user->name} dibuat. Guru bisa masuk dengan akun Google {$guru->user->email}.",
+            "Akun guru {$guru->user->name} dibuat. Guru dapat masuk dengan akun Google {$guru->user->email}.",
             status: 201,
         );
     }
@@ -108,7 +108,7 @@ class GuruController extends Controller
 
         return ApiResponse::success(
             new GuruResource($guru),
-            "Tautan Google {$guru->user->name} direset dan semua sesinya dikeluarkan. Login Google berikutnya dengan {$guru->user->email} memakai akun Google yang dipilih saat itu.",
+            "Tautan Google {$guru->user->name} direset dan semua sesinya dikeluarkan. Login Google berikutnya dengan {$guru->user->email} menggunakan akun Google yang dipilih saat itu.",
         );
     }
 

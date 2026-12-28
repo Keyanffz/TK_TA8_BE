@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class EnsurePasswordDiganti
 {
-    public const PESAN = 'Ganti password awal Anda terlebih dahulu sebelum memakai fitur lain.';
+    public const PESAN = 'Ganti password awal Anda terlebih dahulu sebelum menggunakan fitur lain.';
 
     public function handle(Request $request, Closure $next): Response
     {

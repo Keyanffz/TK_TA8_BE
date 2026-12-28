@@ -52,7 +52,7 @@ it('memberi akses susulan, memberi tahu peserta, dan mencatat log', function () 
 
     expect($this->rina->notifications()->sole()->data)->toMatchArray([
         'jenis' => 'absensi_susulan_diberikan',
-        'pesan' => 'Anda bisa absen masuk untuk Senin, 5 Oktober 2026 dengan swafoto, berlaku sampai 5 Oktober 2026 pukul 23:59. Catatan: Wifi sekolah mati sejak pagi.',
+        'pesan' => 'Anda dapat absen masuk untuk Senin, 5 Oktober 2026 dengan swafoto, berlaku sampai 5 Oktober 2026 pukul 23:59. Catatan: Wifi sekolah mati sejak pagi.',
         'url' => '/mudarris/absensi',
     ]);
     $log = Activity::query()->where('log_name', 'absensi')->sole();
@@ -92,8 +92,8 @@ it('menerima hari ini dan hari kerja terakhir sebelumnya saja', function (string
     'hari ini' => ['2026-10-05', null],
     'Sabtu, hari kerja terakhir' => ['2026-10-03', null],
     'Jumat, dua hari kerja lalu' => ['2026-10-02', 'Akses absen susulan hanya untuk hari ini atau hari kerja terakhir sebelumnya. Pilih hari ini atau Sabtu, 3 Oktober 2026.'],
-    'Minggu, bukan hari kerja' => ['2026-10-04', 'Minggu, 4 Oktober 2026 bukan hari kerja, jadi tidak ada absensi.'],
-    'besok' => ['2026-10-06', 'Tanggal 6 Oktober 2026 belum tiba. Absensi hanya bisa dicatat untuk hari ini atau sebelumnya.'],
+    'Minggu, bukan hari kerja' => ['2026-10-04', 'Minggu, 4 Oktober 2026 bukan hari kerja sehingga tidak ada absensi.'],
+    'besok' => ['2026-10-06', 'Tanggal 6 Oktober 2026 belum tiba. Absensi hanya dapat dicatat untuk hari ini atau sebelumnya.'],
     'sebelum tanggal mulai' => ['2026-08-31', 'Absensi baru berlaku mulai 1 September 2026.'],
 ]);
 
@@ -102,7 +102,7 @@ it('melewati tanggal libur saat mencari hari kerja terakhir', function () {
 
     beriAkses($this->kepsek, $this->rina, ['tanggal' => '2026-10-03'])
         ->assertStatus(422)
-        ->assertJsonPath('message', '3 Oktober 2026 termasuk tanggal libur, jadi tidak ada absensi.');
+        ->assertJsonPath('message', '3 Oktober 2026 termasuk tanggal libur sehingga tidak ada absensi.');
     beriAkses($this->kepsek, $this->rina, ['tanggal' => '2026-10-02'])->assertCreated();
 });
 
@@ -112,7 +112,7 @@ it('menolak absen susulan kalau tanggalnya dijadikan libur setelah akses diberik
 
     absenSusulan($this->rina, $id)
         ->assertStatus(422)
-        ->assertJsonPath('message', '5 Oktober 2026 termasuk tanggal libur, jadi tidak ada absensi.');
+        ->assertJsonPath('message', '5 Oktober 2026 termasuk tanggal libur sehingga tidak ada absensi.');
     expect(Storage::disk('local')->allFiles())->toBe([]);
 });
 
@@ -133,7 +133,7 @@ it('menolak akses yang sudah dipakai', function () {
 
     absenSusulan($this->rina, $id)
         ->assertStatus(422)
-        ->assertJsonPath('message', 'Akses absen susulan ini sudah dipakai pukul 10:00.');
+        ->assertJsonPath('message', 'Akses absen susulan ini sudah digunakan pukul 10:00.');
     expect(Absensi::query()->count())->toBe(1)
         ->and(Storage::disk('local')->files('absensi'))->toHaveCount(1);
 });
@@ -175,7 +175,7 @@ it('menolak akses kedua yang sama selama yang pertama belum dipakai', function (
 
     beriAkses($this->kepsek, $this->rina)
         ->assertStatus(422)
-        ->assertJsonPath('message', 'Rina Kusumawati masih punya akses absen masuk susulan untuk tanggal 5 Oktober 2026 yang belum dipakai.');
+        ->assertJsonPath('message', 'Rina Kusumawati masih memiliki akses absen masuk susulan untuk tanggal 5 Oktober 2026 yang belum digunakan.');
     beriAkses($this->kepsek, $this->rina, ['jenis' => 'pulang'])->assertCreated();
 });
 
@@ -183,7 +183,7 @@ it('hanya menerima absen pulang susulan setelah absen masuk hadir atau terlambat
     $pulang = beriAkses($this->kepsek, $this->rina, ['jenis' => 'pulang'])->json('data.id');
     absenSusulan($this->rina, $pulang)
         ->assertStatus(422)
-        ->assertJsonPath('message', 'Absen pulang susulan hanya bisa setelah absen masuk tanggal 5 Oktober 2026 tercatat hadir atau terlambat.');
+        ->assertJsonPath('message', 'Absen pulang susulan hanya dapat dilakukan setelah absen masuk tanggal 5 Oktober 2026 tercatat hadir atau terlambat.');
 
     $masuk = beriAkses($this->kepsek, $this->rina)->json('data.id');
     absenSusulan($this->rina, $masuk)->assertCreated();
@@ -199,7 +199,7 @@ it('tidak memberi akses pulang untuk peserta yang izin atau sakit', function () 
 
     beriAkses($this->kepsek, $this->rina, ['jenis' => 'pulang'])
         ->assertStatus(422)
-        ->assertJsonPath('message', 'Rina Kusumawati tercatat sakit tanggal 5 Oktober 2026, jadi tidak ada absen pulang.');
+        ->assertJsonPath('message', 'Rina Kusumawati tercatat sakit tanggal 5 Oktober 2026 sehingga tidak ada absen pulang.');
 });
 
 it('hanya Kepala Sekolah yang memberi akses, dan tidak untuk dirinya sendiri', function () {

@@ -34,7 +34,7 @@ it('menentukan terlambat dari batas terlambat jam khusus hari itu', function (st
         ->assertCreated()
         ->assertJsonPath('data.status', $status);
 })->with([
-    'Jumat 07:10, lewat batas khusus 07:00' => ['2026-10-02 07:10:00', 'terlambat'],
+    'Jumat 07:10, melalui batas khusus 07:00' => ['2026-10-02 07:10:00', 'terlambat'],
     'Kamis 07:10, masih sebelum batas bawaan 07:15' => ['2026-10-01 07:10:00', 'hadir'],
 ]);
 
@@ -68,7 +68,7 @@ it('menolak absen masuk setelah jam tutup khusus walau jam bawaan masih terbuka'
     $this->actingAs($this->guru)->post('/api/v1/absensi', isianAbsen())
         ->assertStatus(422)
         ->assertJsonPath('code', 'BUSINESS_RULE')
-        ->assertJsonPath('message', 'Absen masuk hanya bisa pukul 06:30–08:00. Sekarang pukul 08:30.');
+        ->assertJsonPath('message', 'Absen masuk hanya dapat dilakukan pukul 06:30–08:00. Sekarang pukul 08:30.');
     expect(Absensi::query()->count())->toBe(0);
 });
 
@@ -93,7 +93,7 @@ it('menganggap pulang lebih awal menurut jam pulang bawaan di hari tanpa jam khu
         ->assertJsonPath('data.pulang.boleh_lebih_awal', true);
     $this->actingAs($this->guru)->post('/api/v1/absensi', isianAbsen('pulang'))
         ->assertStatus(422)
-        ->assertJsonPath('message', 'Absen pulang baru bisa mulai pukul 11:00. Kalau perlu pulang lebih awal, tulis alasannya di keterangan.');
+        ->assertJsonPath('message', 'Absen pulang baru dapat dilakukan mulai pukul 11:00. Jika perlu pulang lebih awal, tulis alasannya di keterangan.');
 });
 
 it('menawarkan pulang lebih awal sebelum jam pulang khusus buka', function () {
@@ -103,7 +103,7 @@ it('menawarkan pulang lebih awal sebelum jam pulang khusus buka', function () {
     $this->actingAs($this->guru)->getJson('/api/v1/absensi/hari-ini')->assertJsonPath('data.pulang.boleh_lebih_awal', true);
     $this->actingAs($this->guru)->post('/api/v1/absensi', isianAbsen('pulang'))
         ->assertStatus(422)
-        ->assertJsonPath('message', 'Absen pulang baru bisa mulai pukul 10:00. Kalau perlu pulang lebih awal, tulis alasannya di keterangan.');
+        ->assertJsonPath('message', 'Absen pulang baru dapat dilakukan mulai pukul 10:00. Jika perlu pulang lebih awal, tulis alasannya di keterangan.');
 });
 
 it('menandai tidak hadir setelah jam masuk khusus tutup, sebelum jam tutup bawaan', function () {

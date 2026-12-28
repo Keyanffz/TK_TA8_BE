@@ -100,7 +100,7 @@ class TagihanService
     public function buatSekali(JenisTagihan $jenis, array $muridIds, Carbon $jatuhTempo, User $pembuat): array
     {
         if ($jenis->periode !== PeriodeTagihan::Sekali) {
-            throw new BusinessRuleException("{$jenis->nama} adalah tagihan bulanan dan dibuat lewat generate tagihan bulanan, bukan tagihan sekali bayar.");
+            throw new BusinessRuleException("{$jenis->nama} adalah tagihan bulanan dan dibuat melalui generate tagihan bulanan, bukan tagihan sekali bayar.");
         }
         if (! $jenis->is_aktif) {
             throw new BusinessRuleException("Jenis tagihan {$jenis->nama} sedang nonaktif. Aktifkan terlebih dahulu.");
@@ -162,7 +162,7 @@ class TagihanService
             $this->pastikanBisaDiubah($tagihan, 'dibatalkan');
 
             if ($tagihan->terbayar() > 0) {
-                throw new BusinessRuleException('Tagihan ini sudah punya pembayaran ('.Rupiah::format($tagihan->terbayar()).') sehingga tidak bisa dibatalkan. Batalkan dulu pembayarannya kalau salah catat.');
+                throw new BusinessRuleException('Tagihan ini sudah memiliki pembayaran ('.Rupiah::format($tagihan->terbayar()).') sehingga tidak dapat dibatalkan. Batalkan terlebih dahulu pembayarannya jika salah catat.');
             }
 
             $tagihan->update(['status' => StatusTagihan::Dibatalkan, 'catatan' => $alasan]);
@@ -198,7 +198,7 @@ class TagihanService
                 throw ValidationException::withMessages(['potongan' => 'Potongan tidak boleh melebihi nominal tagihan ('.Rupiah::format($tagihan->nominal).').']);
             }
             if ($potongan > $tagihan->nominal - $terbayar) {
-                throw ValidationException::withMessages(['potongan' => 'Tagihan ini sudah dibayar '.Rupiah::format($terbayar).', jadi potongan paling banyak '.Rupiah::format($tagihan->nominal - $terbayar).'.']);
+                throw ValidationException::withMessages(['potongan' => 'Tagihan ini sudah dibayar '.Rupiah::format($terbayar).' sehingga potongan paling banyak '.Rupiah::format($tagihan->nominal - $terbayar).'.']);
             }
 
             $jatuhTempo = isset($data['jatuh_tempo']) ? Carbon::parse($data['jatuh_tempo']) : $tagihan->jatuh_tempo;
@@ -246,7 +246,7 @@ class TagihanService
             $tagihan = Tagihan::query()->with('jenisTagihan')->lockForUpdate()->findOrFail($tagihan->id);
 
             if ($tagihan->status !== StatusTagihan::Dibatalkan) {
-                throw new BusinessRuleException("Tagihan berstatus {$tagihan->status->label()} tidak perlu diaktifkan. Hanya tagihan yang dibatalkan yang bisa diaktifkan kembali.");
+                throw new BusinessRuleException("Tagihan berstatus {$tagihan->status->label()} tidak perlu diaktifkan. Hanya tagihan yang dibatalkan yang dapat diaktifkan kembali.");
             }
 
             $pengganti = Tagihan::query()->whereKeyNot($tagihan->id)
@@ -256,7 +256,7 @@ class TagihanService
                 ->where('status', '!=', StatusTagihan::Dibatalkan)
                 ->value('kode');
             if ($pengganti !== null) {
-                throw new BusinessRuleException("Murid ini sudah punya tagihan {$tagihan->label()} lain yang aktif ({$pengganti}). Batalkan tagihan itu dulu kalau tagihan ini yang ingin dipakai.");
+                throw new BusinessRuleException("Murid ini sudah memiliki tagihan {$tagihan->label()} lain yang aktif ({$pengganti}). Batalkan tagihan itu terlebih dahulu jika tagihan ini yang ingin digunakan.");
             }
 
             $tagihan->update(['status' => $tagihan->jatuh_tempo->lt(today()) ? StatusTagihan::Terlambat : StatusTagihan::BelumBayar]);
@@ -274,7 +274,7 @@ class TagihanService
     private function tahunAjaranUntuk(Carbon $periode): TahunAjaran
     {
         $tahunAjaran = TahunAjaran::query()->aktif()->first()
-            ?? throw new PeriodeDiLuarTahunAjaranException($periode, null, 'Belum ada tahun ajaran aktif, jadi tagihan bulanan belum bisa dibuat.');
+            ?? throw new PeriodeDiLuarTahunAjaranException($periode, null, 'Belum ada tahun ajaran aktif sehingga tagihan bulanan belum dapat dibuat.');
 
         $awal = $tahunAjaran->tanggal_mulai->copy()->startOfMonth();
         $akhir = $tahunAjaran->tanggal_selesai->copy()->startOfMonth();
@@ -295,7 +295,7 @@ class TagihanService
     {
         $alasanTolak = match ($tagihan->status) {
             StatusTagihan::Dibatalkan => 'Tagihan ini sudah dibatalkan.',
-            StatusTagihan::Lunas => "Tagihan yang sudah lunas tidak bisa {$aksi}.",
+            StatusTagihan::Lunas => "Tagihan yang sudah lunas tidak dapat {$aksi}.",
             default => null,
         };
 

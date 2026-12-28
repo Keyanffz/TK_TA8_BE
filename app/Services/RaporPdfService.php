@@ -63,7 +63,7 @@ class RaporPdfService
             ->values();
 
         if ($rapor->isEmpty()) {
-            throw new BusinessRuleException("Belum ada rapor terbit di {$kelas->nama} semester {$semester}. Terbitkan rapor dulu, lalu unduh lagi.");
+            throw new BusinessRuleException("Belum ada rapor terbit di {$kelas->nama} semester {$semester}. Terbitkan rapor terlebih dahulu, lalu unduh lagi.");
         }
 
         return ['kelas' => $kelas, 'semester' => $semester, 'semuaRapor' => $rapor->map($this->isi(...))->all()];

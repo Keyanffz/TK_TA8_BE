@@ -157,7 +157,7 @@ class NisMuridService
                 return $jumlah;
             });
         } catch (UniqueConstraintViolationException|ValidationException) {
-            throw new BusinessRuleException('Ada NIS yang baru saja dipakai data lain saat menyimpan, jadi tidak ada NIS yang disimpan. Periksa ulang datanya lalu simpan lagi.');
+            throw new BusinessRuleException('Ada NIS yang baru saja digunakan data lain saat menyimpan sehingga tidak ada NIS yang disimpan. Periksa ulang datanya lalu simpan lagi.');
         } finally {
             set_time_limit($batasWaktuAwal);
         }
@@ -175,12 +175,12 @@ class NisMuridService
      */
     public function baca(UploadedFile $file): array
     {
-        $sel = LembarImport::baca($file, JenisFile::XLSX, 'File tidak bisa dibaca. Pakai file .xlsx dari tombol Unduh Daftar Murid.');
+        $sel = LembarImport::baca($file, JenisFile::XLSX, 'File tidak dapat dibaca. Gunakan file .xlsx dari tombol Unduh Daftar Murid.');
         $judul = array_map(fn (mixed $isi): string => Str::slug(trim(is_scalar($isi) ? (string) $isi : ''), '_'), array_shift($sel) ?? []);
         $kurang = array_diff(['id', 'nama_lengkap', 'nis'], $judul);
 
         if ($kurang !== []) {
-            throw ValidationException::withMessages(['file' => 'Kolom '.implode(', ', $kurang).' tidak ada di file. Pakai file dari tombol Unduh Daftar Murid.']);
+            throw ValidationException::withMessages(['file' => 'Kolom '.implode(', ', $kurang).' tidak ada di file. Gunakan file dari tombol Unduh Daftar Murid.']);
         }
 
         $baris = [];
@@ -267,7 +267,7 @@ class NisMuridService
         return match (true) {
             $baris['murid_id'] === null => ['ID murid kosong atau bukan angka. Jangan ubah kolom id dari file yang diunduh.'],
             $murid === null => ["Murid dengan ID {$baris['murid_id']} tidak ditemukan."],
-            ! $bolehUbah && $murid->nis !== null => ["{$murid->nama_lengkap} sudah punya NIS {$murid->nis}."],
+            ! $bolehUbah && $murid->nis !== null => ["{$murid->nama_lengkap} sudah memiliki NIS {$murid->nis}."],
             $baris['nama_lengkap'] !== null && $this->kunciNama($baris['nama_lengkap']) !== $this->kunciNama($murid->nama_lengkap) => [
                 "Nama {$baris['nama_lengkap']} tidak sama dengan murid ID {$murid->id} ({$murid->nama_lengkap}). Periksa apakah kolom id tergeser.",
             ],
@@ -302,8 +302,8 @@ class NisMuridService
         return match (true) {
             $barisLain !== [] => ["NIS {$nis} dobel dengan ".implode(', ', $barisLain).'.'],
             $pemilik !== null && $pemilik->id === $murid?->id => ['NIS ini sama dengan NIS sekarang.'],
-            $pemilik !== null => ["NIS {$nis} sudah dipakai {$pemilik->nama_lengkap}."],
-            isset($username[$nis]) => ["NIS {$nis} sudah dipakai sebagai username akun wali murid lain."],
+            $pemilik !== null => ["NIS {$nis} sudah digunakan {$pemilik->nama_lengkap}."],
+            isset($username[$nis]) => ["NIS {$nis} sudah digunakan sebagai username akun wali murid lain."],
             default => [],
         };
     }
@@ -392,7 +392,7 @@ class NisMuridService
      */
     private function muridDari(array $hasil): Murid
     {
-        return $hasil['murid'] ?? throw new LogicException('Baris valid selalu punya murid.');
+        return $hasil['murid'] ?? throw new LogicException('Baris valid selalu memiliki murid.');
     }
 
     private function teks(mixed $nilai): ?string

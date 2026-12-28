@@ -75,7 +75,7 @@ it('menolak login Google pertama dengan email di luar Gmail dan Google Workspace
 
     $this->postJson('/api/v1/auth/staff/google', $token)
         ->assertStatus(422)
-        ->assertJsonPath('errors.credential', ['Akun Google ini memakai email di luar Gmail dan Google Workspace. Minta Kepala Sekolah mendaftarkan alamat Gmail Anda.']);
+        ->assertJsonPath('errors.credential', ['Akun Google ini menggunakan email di luar Gmail dan Google Workspace. Minta Kepala Sekolah mendaftarkan alamat Gmail Anda.']);
     expect($guru->fresh()?->google_sub)->toBeNull()->and($guru->tokens()->count())->toBe(0);
 
     $guru->forceFill(['google_sub' => SUB_GOOGLE])->save();
@@ -138,7 +138,7 @@ it('menolak email Google yang belum terverifikasi', function () {
 
     $this->postJson('/api/v1/auth/staff/google', ['credential' => idTokenGoogle(['email_verified' => false])])
         ->assertStatus(422)
-        ->assertJsonPath('errors.credential', ['Email akun Google ini belum terverifikasi. Pakai akun Google yang emailnya sudah terverifikasi.']);
+        ->assertJsonPath('errors.credential', ['Email akun Google ini belum terverifikasi. Gunakan akun Google yang emailnya sudah terverifikasi.']);
 });
 
 it('menolak email yang tidak terdaftar tanpa membuat akun baru', function (Closure $email) {
@@ -154,7 +154,7 @@ it('menolak email yang tidak terdaftar tanpa membuat akun baru', function (Closu
         ->and(User::query()->whereNotNull('google_sub')->exists())->toBeFalse();
 })->with([
     'email tidak terdaftar' => [fn () => 'orang.lain@gmail.com'],
-    'akun wali murid yang punya email' => [fn () => User::factory()->waliMurid()->create(['email' => 'dewi.lestari@wali.tkta8.test'])->email],
+    'akun wali murid yang memiliki email' => [fn () => User::factory()->waliMurid()->create(['email' => 'dewi.lestari@wali.tkta8.test'])->email],
 ]);
 
 it('menolak akun nonaktif dengan ACCOUNT_INACTIVE tanpa mengikat akun Google', function () {
@@ -193,7 +193,7 @@ it('membalas 503 kalau kunci publik Google tidak bisa diambil', function () {
     $this->postJson('/api/v1/auth/staff/google', ['credential' => idTokenGoogle()])
         ->assertStatus(503)
         ->assertJsonPath('code', 'SERVER_ERROR')
-        ->assertJsonPath('message', 'Login Google sedang tidak bisa diproses. Coba lagi beberapa saat lagi.');
+        ->assertJsonPath('message', 'Login Google sedang tidak dapat diproses. Coba lagi beberapa saat lagi.');
 });
 
 it('mewajibkan credential', function () {

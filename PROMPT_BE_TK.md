@@ -1013,6 +1013,7 @@ Aturan:
 ## C3. Teks UI, konten, dan pesan
 
 - **Bahasa Indonesia yang wajar, spesifik, dan singkat.** Tulis seperti staf TU yang ramah, bukan brosur marketing.
+- **Bahasa formal dan baku, kalimat tetap pendek** (permintaan Key 2026-12-28, sama dengan web dan aplikasi): "jika" bukan "kalau"; "dapat" bukan "bisa"; "memiliki" bukan "punya"; "gunakan", "digunakan", "menggunakan" bukan "pakai", "dipakai", "memakai"; "agar" bukan "supaya"; "melalui" bukan "lewat"; "melewati jatuh tempo"; "terlebih dahulu" bukan "dulu"; "sehingga" tanpa koma bukan ", jadi". Berlaku untuk semua pesan API, notifikasi, PDF, dan petunjuk Excel. `tests/Unit/BahasaFormalTest.php` gagal kalau kata lama muncul lagi.
 - **Kata/frasa terlarang:** "seamless", "revolusioner", "solusi terdepan/terbaik", "era digital", "transformasi digital", "memberdayakan", "tingkatkan pengalaman Anda", "platform all-in-one", "mudah, cepat, dan aman", "#1", "canggih", "inovatif", "Selamat datang di masa depan…", "Mari bersama…". Juga hindari pola tiga kata sifat berjejer.
 - **Dilarang emoji dan tanda seru berlebihan** di UI. Maksimal satu tanda seru untuk pesan sukses yang memang perlu.
 - **Label tombol = kata kerja yang spesifik:** "Unggah Bukti Transfer", "Setujui Guru", "Terbitkan Rapor" — bukan "Submit", "Kirim Sekarang!", "Lanjutkan" di mana-mana.

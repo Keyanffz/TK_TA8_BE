@@ -44,7 +44,7 @@ final class LembarImport implements Import, IReadFilter, WithReadFilter
     public static function baca(UploadedFile $file, string $jenis, string $pesanTidakTerbaca): array
     {
         if ($jenis === JenisFile::XLSX && self::byteIsi($file) > self::BYTE_ISI_MAKSIMAL) {
-            throw ValidationException::withMessages(['file' => 'Isi file terlalu besar untuk diimpor. Hapus sheet dan kolom yang tidak dipakai, atau bagi menjadi beberapa file.']);
+            throw ValidationException::withMessages(['file' => 'Isi file terlalu besar untuk diimpor. Hapus sheet dan kolom yang tidak digunakan, atau bagi menjadi beberapa file.']);
         }
 
         $lembar = new self;

@@ -31,7 +31,7 @@ class ElemenPenilaianService
     public function hapus(ElemenPenilaian $elemen): void
     {
         if ($elemen->raporDetail()->exists()) {
-            throw new BusinessRuleException("Elemen {$elemen->nama} sudah dipakai di rapor sehingga tidak bisa dihapus. Nonaktifkan elemen ini supaya tidak muncul di rapor baru.");
+            throw new BusinessRuleException("Elemen {$elemen->nama} sudah digunakan di rapor sehingga tidak dapat dihapus. Nonaktifkan elemen ini agar tidak muncul di rapor baru.");
         }
 
         $elemen->delete();

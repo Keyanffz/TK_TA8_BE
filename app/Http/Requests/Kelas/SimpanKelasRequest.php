@@ -40,7 +40,7 @@ class SimpanKelasRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'nama.unique' => 'Nama kelas sudah dipakai di tahun ajaran ini.',
+            'nama.unique' => 'Nama kelas sudah digunakan di tahun ajaran ini.',
             'guru_pendamping_id.different' => 'Guru pendamping harus berbeda dengan wali kelas.',
         ];
     }

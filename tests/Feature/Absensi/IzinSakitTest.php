@@ -84,10 +84,10 @@ it('menolak izin dan sakit yang melanggar aturan absen masuk tanpa menyimpan dat
     expect(Absensi::query()->count())->toBe($sebelum)
         ->and(Storage::disk('local')->allFiles())->toBe([]);
 })->with([
-    'sebelum jam masuk buka' => [fn () => Carbon::setTestNow('2026-10-01 06:29:00'), 'Absen masuk hanya bisa pukul 06:30–09:00. Sekarang pukul 06:29.'],
-    'setelah jam masuk tutup' => [fn () => Carbon::setTestNow('2026-10-01 09:01:00'), 'Absen masuk hanya bisa pukul 06:30–09:00. Sekarang pukul 09:01.'],
-    'tanggal libur' => [fn () => aturAbsensi(['tanggal_libur' => ['2026-10-01']]), 'Hari ini libur sekolah, jadi tidak ada absensi.'],
-    'bukan hari kerja' => [fn () => Carbon::setTestNow('2026-10-04 06:50:00'), 'Hari Minggu bukan hari kerja, jadi tidak ada absensi.'],
+    'sebelum jam masuk buka' => [fn () => Carbon::setTestNow('2026-10-01 06:29:00'), 'Absen masuk hanya dapat dilakukan pukul 06:30–09:00. Sekarang pukul 06:29.'],
+    'setelah jam masuk tutup' => [fn () => Carbon::setTestNow('2026-10-01 09:01:00'), 'Absen masuk hanya dapat dilakukan pukul 06:30–09:00. Sekarang pukul 09:01.'],
+    'tanggal libur' => [fn () => aturAbsensi(['tanggal_libur' => ['2026-10-01']]), 'Hari ini libur sekolah sehingga tidak ada absensi.'],
+    'bukan hari kerja' => [fn () => Carbon::setTestNow('2026-10-04 06:50:00'), 'Hari Minggu bukan hari kerja sehingga tidak ada absensi.'],
     'sebelum tanggal mulai' => [fn () => aturAbsensi(['tanggal_mulai' => '2026-10-05']), 'Absensi baru berlaku mulai 5 Oktober 2026.'],
     'sudah absen masuk' => [fn ($test) => Absensi::factory()->for($test->guru)->create(['tanggal' => '2026-10-01', 'waktu' => '2026-10-01 06:45:00']), 'Anda sudah absen masuk hari ini pukul 06:45.'],
     'sudah izin' => [fn ($test) => Absensi::factory()->for($test->guru)->create(['tanggal' => '2026-10-01', 'waktu' => '2026-10-01 06:40:00', 'status' => StatusAbsensi::Izin, 'latitude' => null, 'longitude' => null]), 'Anda sudah mencatat izin hari ini pukul 06:40.'],
@@ -118,7 +118,7 @@ it('memvalidasi isian izin dan sakit', function (array $isian, string $field, ?s
     'keterangan lebih dari 500 karakter' => [isianIzin(ubah: ['keterangan' => str_repeat('a', 501)]), 'keterangan', null],
     'status hadir dari peserta' => [isianIzin('hadir'), 'status', null],
     'status tidak hadir dari peserta' => [isianIzin('tidak_hadir'), 'status', null],
-    'status untuk absen pulang' => [isianIzin(ubah: ['jenis' => 'pulang']), 'status', 'Absen pulang tidak punya status. Kosongkan status.'],
+    'status untuk absen pulang' => [isianIzin(ubah: ['jenis' => 'pulang']), 'status', 'Absen pulang tidak memiliki status. Kosongkan status.'],
     'absen biasa tanpa lokasi' => [isianIzin(ubah: ['status' => null]), 'latitude', 'Lokasi belum terbaca. Izinkan akses lokasi lalu coba lagi.'],
 ]);
 
@@ -131,8 +131,8 @@ it('menolak absen pulang pada hari izin atau sakit', function (string $status, s
         ->assertJsonPath('code', 'BUSINESS_RULE')
         ->assertJsonPath('message', $pesan);
 })->with([
-    'izin' => ['izin', 'Hari ini Anda tercatat izin, jadi tidak perlu absen pulang.'],
-    'sakit' => ['sakit', 'Hari ini Anda tercatat sakit, jadi tidak perlu absen pulang.'],
+    'izin' => ['izin', 'Hari ini Anda tercatat izin sehingga tidak perlu absen pulang.'],
+    'sakit' => ['sakit', 'Hari ini Anda tercatat sakit sehingga tidak perlu absen pulang.'],
 ]);
 
 it('tidak menandai tidak hadir peserta yang mencatat izin', function () {
@@ -147,7 +147,7 @@ it('tidak menandai tidak hadir peserta yang mencatat izin', function () {
 
 it('mengizinkan Kepala Sekolah mencatat dan mengoreksi absen masuk menjadi izin atau sakit', function () {
     $this->actingAs($this->kepsek)->postJson('/api/v1/absensi/koreksi', [
-        'user_id' => $this->guru->id, 'tanggal' => '2026-09-30', 'status' => 'izin', 'catatan' => 'Izin lewat WhatsApp, menghadiri pernikahan saudara.',
+        'user_id' => $this->guru->id, 'tanggal' => '2026-09-30', 'status' => 'izin', 'catatan' => 'Izin melalui WhatsApp, menghadiri pernikahan saudara.',
     ])
         ->assertCreated()
         ->assertJsonPath('data.status', 'izin')
@@ -168,7 +168,7 @@ it('menolak Kepala Sekolah mencatat absen pulang pada hari izin', function () {
     ])
         ->assertStatus(422)
         ->assertJsonPath('code', 'BUSINESS_RULE')
-        ->assertJsonPath('message', 'Absen masuk Rina Kusumawati tanggal 30 September 2026 tercatat izin, jadi tidak ada absen pulang.');
+        ->assertJsonPath('message', 'Absen masuk Rina Kusumawati tanggal 30 September 2026 tercatat izin sehingga tidak ada absen pulang.');
 });
 
 it('merekap izin dan sakit tanpa menghitungnya sebagai tidak absen pulang', function () {

@@ -88,7 +88,7 @@ class GuruService
     public function resetGoogle(Guru $guru, User $kepalaSekolah): Guru
     {
         if ($guru->user->google_sub === null) {
-            throw new BusinessRuleException("{$guru->user->name} belum pernah masuk dengan Google, jadi tidak ada tautan Google yang perlu direset.");
+            throw new BusinessRuleException("{$guru->user->name} belum pernah masuk dengan Google sehingga tidak ada tautan Google yang perlu direset.");
         }
 
         DB::transaction(function () use ($guru): void {
@@ -110,7 +110,7 @@ class GuruService
     public function ubahStatus(Guru $guru, StatusAkun $statusBaru, User $kepalaSekolah): Guru
     {
         if ($guru->milikKepalaSekolah()) {
-            throw new BusinessRuleException('Profil Kepala Sekolah tidak bisa dinonaktifkan.');
+            throw new BusinessRuleException('Profil Kepala Sekolah tidak dapat dinonaktifkan.');
         }
 
         $statusLama = $guru->user->status;

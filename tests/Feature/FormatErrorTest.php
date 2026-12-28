@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Route;
 beforeEach(function () {
     Route::middleware('api')->prefix('api/v1/_uji')->group(function () {
         Route::post('/validasi', fn (Request $request) => $request->validate(['email' => ['required', 'email']]));
-        Route::get('/aturan-bisnis', fn () => throw new BusinessRuleException('Tagihan yang sudah lunas tidak bisa dibatalkan.'));
+        Route::get('/aturan-bisnis', fn () => throw new BusinessRuleException('Tagihan yang sudah lunas tidak dapat dibatalkan.'));
         Route::get('/user/{id}', fn (int $id) => User::query()->findOrFail($id));
         Route::get('/terproteksi', fn () => 'rahasia')->middleware('auth:sanctum');
         Route::get('/terlarang', fn () => abort(403));
@@ -36,7 +36,7 @@ it('membalas pelanggaran aturan bisnis dengan 422 BUSINESS_RULE dan pesan asliny
         ->assertStatus(422)
         ->assertJson([
             'success' => false,
-            'message' => 'Tagihan yang sudah lunas tidak bisa dibatalkan.',
+            'message' => 'Tagihan yang sudah lunas tidak dapat dibatalkan.',
             'code' => 'BUSINESS_RULE',
             'errors' => null,
         ]);

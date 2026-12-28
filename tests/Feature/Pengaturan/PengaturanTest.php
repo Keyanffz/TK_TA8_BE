@@ -89,7 +89,7 @@ it('memvalidasi nilai per kunci dan menolak kunci yang tidak dikenal', function 
     'misi bukan daftar' => [['profil.misi' => 'satu misi'], 'profil.misi'],
     'program tanpa judul' => [['landing.program' => [['deskripsi' => 'x', 'ikon' => 'blocks']]], 'landing.program.0.judul'],
     'ikon berisi spasi' => [['landing.keunggulan' => [['judul' => 'Guru', 'ikon' => 'user check']]], 'landing.keunggulan.0.ikon'],
-    'rekening sekolah, tidak dipakai lagi' => [['keuangan.rekening' => [['bank' => 'BRI', 'nomor' => '2012345678', 'atas_nama' => 'TK']]], 'items'],
+    'rekening sekolah, tidak digunakan lagi' => [['keuangan.rekening' => [['bank' => 'BRI', 'nomor' => '2012345678', 'atas_nama' => 'TK']]], 'items'],
     'dibuka bukan boolean' => [['ppdb.dibuka' => 'ya'], 'ppdb.dibuka'],
     'gambar belum diunggah' => [['profil.logo' => 'pengaturan/tidak-ada.jpg'], 'profil.logo'],
     'tahun ajaran PPDB tidak ada' => [['ppdb.tahun_ajaran_id' => 999], 'ppdb.tahun_ajaran_id'],
@@ -153,7 +153,7 @@ it('menolak hari kerja baru yang membuang hari yang masih punya jam khusus', fun
         ->assertStatus(422)
         ->json('errors');
     expect($galat['absensi.jam_khusus.0.hari'])
-        ->toBe(['Sabtu bukan hari kerja. Jam khusus hanya untuk hari kerja; tambahkan Sabtu ke hari kerja atau pakai jam bawaan.']);
+        ->toBe(['Sabtu bukan hari kerja. Jam khusus hanya untuk hari kerja; tambahkan Sabtu ke hari kerja atau gunakan jam bawaan.']);
 
     $this->actingAs($this->kepsek)->putJson('/api/v1/pengaturan', ['items' => ['absensi.hari_kerja' => [1, 2, 3, 4, 5], 'absensi.jam_khusus' => []]])
         ->assertOk();
@@ -333,7 +333,7 @@ it('menolak membuka PPDB sebelum tahun ajaran tujuan dipilih', function () {
     $this->actingAs($this->kepsek)->putJson('/api/v1/pengaturan', ['items' => ['ppdb.dibuka' => true]])
         ->assertStatus(422)
         ->assertJsonPath('code', 'BUSINESS_RULE')
-        ->assertJsonPath('message', 'PPDB tidak bisa dibuka sebelum tahun ajaran tujuan PPDB dipilih.');
+        ->assertJsonPath('message', 'PPDB tidak dapat dibuka sebelum tahun ajaran tujuan PPDB dipilih.');
 
     $tujuan = TahunAjaran::factory()->create(['nama' => '2027/2028']);
     $data = $this->actingAs($this->kepsek)->putJson('/api/v1/pengaturan', ['items' => ['ppdb.dibuka' => true, 'ppdb.tahun_ajaran_id' => $tujuan->id]])

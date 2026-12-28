@@ -62,8 +62,8 @@ it('menolak perubahan isian yang sudah terisi tetapi menerima nilai yang sama', 
     ])
         ->assertStatus(422)
         ->assertJsonValidationErrors([
-            'kecamatan' => 'Kecamatan sudah terisi. Perubahan data yang sudah ada dilakukan lewat sekolah.',
-            'ayah.nama' => 'Nama ayah sudah terisi. Perubahan data yang sudah ada dilakukan lewat sekolah.',
+            'kecamatan' => 'Kecamatan sudah terisi. Perubahan data yang sudah ada dilakukan melalui sekolah.',
+            'ayah.nama' => 'Nama ayah sudah terisi. Perubahan data yang sudah ada dilakukan melalui sekolah.',
         ]);
 
     $this->actingAs($this->ibuRina->user)->patchJson("/api/v1/wali/anak/{$this->galih->id}", ['kecamatan' => 'Tembalang', 'asal_sekolah' => 'KB Tunas Harapan'])
@@ -123,7 +123,7 @@ it('membatasi 10 NIK yang ditolak per hari per akun tanpa menghitung galat isian
 
     foreach (range(1, 10) as $_) {
         $kirim(['nik' => '3374015402210001'])->assertStatus(422)
-            ->assertJsonPath('errors.nik.0', 'NIK ini tidak bisa disimpan. Periksa kembali nomornya di Kartu Keluarga atau hubungi sekolah.');
+            ->assertJsonPath('errors.nik.0', 'NIK ini tidak dapat disimpan. Periksa kembali nomornya di Kartu Keluarga atau hubungi sekolah.');
     }
 
     $kirim(['nik' => '3374011205220003'])->assertTooManyRequests();

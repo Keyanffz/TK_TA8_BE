@@ -42,7 +42,7 @@ it('memberi respons yang sama untuk email yang tidak bisa direset', function (Cl
 })->with([
     'email tidak terdaftar' => [fn () => 'tidak.ada@gmail.com'],
     'akun guru' => [fn () => buatGuru()->user->email],
-    'akun wali murid yang punya email' => [fn () => WaliMurid::factory()->for(User::factory()->waliMurid()->state(['email' => 'dewi.lestari@wali.tkta8.test']))->create()->user->email],
+    'akun wali murid yang memiliki email' => [fn () => WaliMurid::factory()->for(User::factory()->waliMurid()->state(['email' => 'dewi.lestari@wali.tkta8.test']))->create()->user->email],
 ]);
 
 it('mengatur password baru dan mencabut semua sesi lama', function () {
@@ -128,7 +128,7 @@ it('menunggu sampai lama respons yang sama untuk email terdaftar dan tidak terda
     Sleep::assertSlept(fn (CarbonInterval $lama): bool => $lama->totalMilliseconds > 500, 2);
 })->with([
     'minta tautan' => ['/api/v1/auth/forgot-password', []],
-    'pakai tautan' => ['/api/v1/auth/reset-password', ['token' => 'token-karangan', 'password' => 'passwordBaru2026', 'password_confirmation' => 'passwordBaru2026']],
+    'gunakan tautan' => ['/api/v1/auth/reset-password', ['token' => 'token-karangan', 'password' => 'passwordBaru2026', 'password_confirmation' => 'passwordBaru2026']],
 ]);
 
 it('mengirim paling banyak 3 tautan reset per jam tanpa mengubah responsnya', function () {

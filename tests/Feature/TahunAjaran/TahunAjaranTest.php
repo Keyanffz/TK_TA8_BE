@@ -65,7 +65,7 @@ it('memvalidasi isian tahun ajaran', function (array $data, string $field) {
 })->with([
     'format nama salah' => [['nama' => '2027-2028'], 'nama'],
     'tahun tidak berurutan' => [['nama' => '2027/2029'], 'nama'],
-    'nama sudah dipakai' => [['nama' => '2026/2027'], 'nama'],
+    'nama sudah digunakan' => [['nama' => '2026/2027'], 'nama'],
     'tanggal selesai sebelum mulai' => [['tanggal_selesai' => '2027-07-01'], 'tanggal_selesai'],
     'semester selain 1 atau 2' => [['semester_aktif' => 3], 'semester_aktif'],
 ]);
@@ -116,7 +116,7 @@ it('menolak menghapus tahun ajaran yang aktif, sudah punya kelas, atau menjadi t
     expect(TahunAjaran::query()->find($tahunAjaran->id))->not->toBeNull();
 })->with([
     'sedang aktif' => [fn () => TahunAjaran::factory()->aktif()->create()],
-    'sudah punya kelas' => [fn () => Kelas::factory()->create()->tahunAjaran],
+    'sudah memiliki kelas' => [fn () => Kelas::factory()->create()->tahunAjaran],
     'tujuan PPDB' => [function () {
         $tahunAjaran = TahunAjaran::factory()->create();
         Pengaturan::query()->create(['kunci' => 'ppdb.tahun_ajaran_id', 'nilai' => $tahunAjaran->id, 'grup' => 'ppdb']);

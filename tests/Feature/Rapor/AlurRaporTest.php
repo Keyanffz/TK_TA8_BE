@@ -104,7 +104,7 @@ it('menolak rapor untuk murid yang penempatannya di kelas sudah tidak aktif', fu
 
     $this->actingAs($this->buAini->user)->postJson('/api/v1/rapor', ['murid_id' => $this->aisyah->id, 'semester' => 1])
         ->assertStatus(422)
-        ->assertJsonPath('message', 'Aisyah Putri belum punya kelas aktif di tahun ajaran ini, jadi rapornya belum bisa dibuat.');
+        ->assertJsonPath('message', 'Aisyah Putri belum memiliki kelas aktif di tahun ajaran ini sehingga rapornya belum dapat dibuat.');
 });
 
 it('membolehkan Kepala Sekolah membuat rapor hanya untuk kelas yang dia ampu', function () {
@@ -143,7 +143,7 @@ it('menjalankan alur lengkap rapor sampai terbit tanpa mengirim notifikasi ke wa
 
     $this->actingAs($this->buAini->user)->putJson("/api/v1/rapor/{$rapor->id}", isiLengkap($rapor))
         ->assertStatus(422)
-        ->assertJsonPath('message', 'Rapor berstatus Diajukan tidak bisa diubah. Rapor hanya bisa diisi saat berstatus draft atau revisi.');
+        ->assertJsonPath('message', 'Rapor berstatus Diajukan tidak dapat diubah. Rapor hanya dapat diisi saat berstatus draft atau revisi.');
 
     $this->actingAs($this->kepsek)->postJson("/api/v1/rapor/{$rapor->id}/revisi", ['catatan' => 'Deskripsi Jati Diri masih umum.'])
         ->assertOk()
@@ -213,7 +213,7 @@ it('hanya guru pembuat yang bisa mengisi dan mengajukan rapor', function () {
     $this->actingAs($this->kepsek)->putJson("/api/v1/rapor/{$rapor->id}", isiLengkap($rapor))
         ->assertStatus(422)
         ->assertJsonPath('code', 'BUSINESS_RULE')
-        ->assertJsonPath('message', 'Rapor berstatus Draft tidak bisa diubah. Kepala Sekolah hanya bisa memperbaiki rapor yang sedang diajukan.');
+        ->assertJsonPath('message', 'Rapor berstatus Draft tidak dapat diubah. Kepala Sekolah hanya dapat memperbaiki rapor yang sedang diajukan.');
     $this->actingAs($this->buSri->user)->putJson("/api/v1/rapor/{$rapor->id}", isiLengkap($rapor))->assertNotFound();
     $this->actingAs($this->ibu->user)->putJson("/api/v1/rapor/{$rapor->id}", isiLengkap($rapor))->assertForbidden();
 });

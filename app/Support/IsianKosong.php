@@ -94,7 +94,7 @@ final class IsianKosong
     private function tandaiBentrok(string $kunci): void
     {
         $nama = $this->atribut[$kunci] ?? str_replace('_', ' ', $kunci);
-        $this->bentrok[$kunci] = ucfirst($nama).' sudah terisi. Perubahan data yang sudah ada dilakukan lewat sekolah.';
+        $this->bentrok[$kunci] = ucfirst($nama).' sudah terisi. Perubahan data yang sudah ada dilakukan melalui sekolah.';
     }
 
     /**

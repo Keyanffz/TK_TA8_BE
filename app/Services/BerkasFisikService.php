@@ -27,7 +27,7 @@ class BerkasFisikService
     public function centang(Murid|Pendaftaran $pemilik, array $centang, User $pelaku): void
     {
         if ($pemilik instanceof Pendaftaran && ! in_array($pemilik->status, [StatusPendaftaran::Diajukan, StatusPendaftaran::Diverifikasi], true)) {
-            throw new BusinessRuleException("Pendaftaran {$pemilik->kode} berstatus {$pemilik->status->label()}, jadi centang berkasnya tidak bisa diubah. Berkas murid yang sudah diterima diubah di detail murid.");
+            throw new BusinessRuleException("Pendaftaran {$pemilik->kode} berstatus {$pemilik->status->label()} sehingga centang berkasnya tidak dapat diubah. Berkas murid yang sudah diterima diubah di detail murid.");
         }
 
         foreach (self::BERKAS as $kunci => $awalan) {

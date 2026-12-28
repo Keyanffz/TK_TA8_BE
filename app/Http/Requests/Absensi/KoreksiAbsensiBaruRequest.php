@@ -43,7 +43,7 @@ class KoreksiAbsensiBaruRequest extends FormRequest
     {
         return [
             'status.required_unless' => 'Status wajib diisi untuk absen masuk.',
-            'status.prohibited_if' => 'Absen pulang tidak punya status. Kosongkan status.',
+            'status.prohibited_if' => 'Absen pulang tidak memiliki status. Kosongkan status.',
             'lampiran.mimes' => 'Lampiran harus berupa PDF atau gambar (JPG, PNG, WebP).',
             'lampiran.max' => 'Ukuran lampiran maksimal 5 MB.',
         ];

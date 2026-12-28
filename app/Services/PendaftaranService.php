@@ -39,7 +39,7 @@ class PendaftaranService
      * Balasan untuk pendaftar tidak menyebut apakah NIK itu milik murid atau pendaftar lain, supaya orang luar tidak bisa
      * memastikan seorang anak bersekolah di sini.
      */
-    private const PESAN_NIK_TERCATAT = 'Pendaftaran dengan NIK ini tidak bisa diproses secara online. Hubungi sekolah untuk memeriksa datanya.';
+    private const PESAN_NIK_TERCATAT = 'Pendaftaran dengan NIK ini tidak dapat diproses secara online. Hubungi sekolah untuk memeriksa datanya.';
 
     /** Status yang tidak dihitung kuota dan tidak menahan NIK anak untuk mendaftar lagi. */
     private const STATUS_SELESAI = [StatusPendaftaran::Ditolak, StatusPendaftaran::MengundurkanDiri];
@@ -155,7 +155,7 @@ class PendaftaranService
             $pemilikNik = Murid::query()->where('nik', $pendaftaran->nik)->first();
 
             if ($pemilikNik !== null) {
-                throw new BusinessRuleException("NIK pendaftar ini sudah dipakai murid {$pemilikNik->nama_lengkap}. Periksa data keduanya; tolak pendaftaran ini kalau anaknya sama.");
+                throw new BusinessRuleException("NIK pendaftar ini sudah digunakan murid {$pemilikNik->nama_lengkap}. Periksa data keduanya; tolak pendaftaran ini jika anaknya sama.");
             }
 
             $murid = $this->muridService->buat([
@@ -244,7 +244,7 @@ class PendaftaranService
             $sebelum = $pendaftaran->status_sebelum_mundur;
 
             if (! in_array($sebelum, [StatusPendaftaran::Diajukan, StatusPendaftaran::Diverifikasi], true)) {
-                throw new BusinessRuleException("{$pendaftaran->nama_lengkap} mengundurkan diri setelah diterima dan data muridnya sudah dihapus, jadi statusnya tidak bisa dikembalikan. Minta pendaftar mendaftar ulang.");
+                throw new BusinessRuleException("{$pendaftaran->nama_lengkap} mengundurkan diri setelah diterima dan data muridnya sudah dihapus sehingga statusnya tidak dapat dikembalikan. Minta pendaftar mendaftar ulang.");
             }
 
             $tahunAjaran = TahunAjaran::query()->lockForUpdate()->findOrFail($pendaftaran->tahun_ajaran_id);
@@ -255,7 +255,7 @@ class PendaftaranService
             }
 
             if ($this->terpakai($tahunAjaran) >= (int) $this->pengaturan->nilai('ppdb.kuota', 0)) {
-                throw new BusinessRuleException("Kuota PPDB tahun ajaran {$tahunAjaran->nama} sudah penuh, jadi pendaftaran {$pendaftaran->kode} tidak bisa dikembalikan.");
+                throw new BusinessRuleException("Kuota PPDB tahun ajaran {$tahunAjaran->nama} sudah penuh sehingga pendaftaran {$pendaftaran->kode} tidak dapat dikembalikan.");
             }
 
             $pendaftaran->update(['status' => $sebelum, 'status_sebelum_mundur' => null, 'catatan' => null, ...$this->jejakProses($kepalaSekolah)]);
@@ -281,7 +281,7 @@ class PendaftaranService
             return;
         }
         if ($murid->tagihan()->exists() || $murid->rapor()->exists() || $murid->absensiMurid()->exists()) {
-            throw new BusinessRuleException("{$murid->nama_lengkap} sudah punya tagihan, rapor, atau absensi, jadi dianggap sudah mulai sekolah. Ubah status muridnya menjadi Keluar.");
+            throw new BusinessRuleException("{$murid->nama_lengkap} sudah memiliki tagihan, rapor, atau absensi sehingga dianggap sudah mulai sekolah. Ubah status muridnya menjadi Keluar.");
         }
 
         $this->muridService->hapusData($murid, $kepalaSekolah);
@@ -325,7 +325,7 @@ class PendaftaranService
     private function pastikanBelumMelebihiBatasWali(?WaliMurid $wali, TahunAjaran $tahunAjaran): void
     {
         if ($wali !== null && $this->berjalan($tahunAjaran)->where('wali_murid_id', $wali->id)->count() >= self::MAKSIMAL_PER_WALI) {
-            throw new BusinessRuleException('Satu akun bisa mendaftarkan paling banyak '.self::MAKSIMAL_PER_WALI." anak untuk tahun ajaran {$tahunAjaran->nama}. Hubungi sekolah kalau ada anak lain yang ingin didaftarkan.");
+            throw new BusinessRuleException('Satu akun dapat mendaftarkan paling banyak '.self::MAKSIMAL_PER_WALI." anak untuk tahun ajaran {$tahunAjaran->nama}. Hubungi sekolah jika ada anak lain yang ingin didaftarkan.");
         }
     }
 
@@ -344,7 +344,7 @@ class PendaftaranService
         $pendaftaranLain = Pendaftaran::query()->where('nik', $nik)->whereNotIn('status', self::STATUS_SELESAI)
             ->when($kecualiPendaftaranId !== null, fn (Builder $query) => $query->whereKeyNot($kecualiPendaftaranId));
 
-        return $pendaftaranLain->exists() ? 'Anak dengan NIK ini sudah punya pendaftaran PPDB yang sedang diproses atau sudah diterima.' : null;
+        return $pendaftaranLain->exists() ? 'Anak dengan NIK ini sudah memiliki pendaftaran PPDB yang sedang diproses atau sudah diterima.' : null;
     }
 
     /**
@@ -357,7 +357,7 @@ class PendaftaranService
         $pendaftaran = Pendaftaran::query()->lockForUpdate()->findOrFail($pendaftaran->id);
 
         if (! in_array($pendaftaran->status, $dari, true)) {
-            throw new BusinessRuleException("Pendaftaran {$pendaftaran->kode} berstatus {$pendaftaran->status->label()} sehingga tidak bisa {$aksi}.");
+            throw new BusinessRuleException("Pendaftaran {$pendaftaran->kode} berstatus {$pendaftaran->status->label()} sehingga tidak dapat {$aksi}.");
         }
 
         return $pendaftaran;

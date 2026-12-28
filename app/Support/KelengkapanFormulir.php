@@ -93,7 +93,7 @@ final class KelengkapanFormulir
         $sebutan = strtolower($kontak->label());
 
         return match (true) {
-            ! self::ada($orang) => ['kontak_utama' => "Data {$sebutan} belum diisi, jadi {$sebutan} tidak bisa dipilih sebagai kontak utama."],
+            ! self::ada($orang) => ['kontak_utama' => "Data {$sebutan} belum diisi sehingga {$sebutan} tidak dapat dipilih sebagai kontak utama."],
             self::statusYatimPiatu($anak)?->sudahMeninggal($kontak) ?? false => [
                 'kontak_utama' => "{$kontak->label()} sudah meninggal menurut status yatim/piatu. Pilih kontak utama lain.",
             ],

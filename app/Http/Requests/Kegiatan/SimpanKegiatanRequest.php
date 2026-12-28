@@ -57,7 +57,7 @@ class SimpanKegiatanRequest extends FormRequest
         $user = $this->user();
 
         if ($user instanceof User && $user->role === Role::Guru && ! Kelas::query()->diampuOleh($user)->whereKey($value)->exists()) {
-            $fail('Anda hanya bisa mencatat kegiatan untuk kelas yang Anda ampu.');
+            $fail('Anda hanya dapat mencatat kegiatan untuk kelas yang Anda ampu.');
         }
     }
 }

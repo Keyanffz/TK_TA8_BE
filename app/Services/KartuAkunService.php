@@ -40,7 +40,7 @@ class KartuAkunService
     public function isi(Murid $murid): array
     {
         if ($murid->nis === null) {
-            throw new BusinessRuleException("NIS {$murid->nama_panggilan} belum diisi Kepala Sekolah, jadi akun walinya belum dibuat.");
+            throw new BusinessRuleException("NIS {$murid->nama_panggilan} belum diisi Kepala Sekolah sehingga akun walinya belum dibuat.");
         }
 
         $akunAktif = User::query()

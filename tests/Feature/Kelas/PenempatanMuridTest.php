@@ -34,7 +34,7 @@ it('menolak penempatan yang melebihi kapasitas kelas', function () {
     $this->actingAs($this->kepsek)->postJson("/api/v1/kelas/{$this->kelasA1->id}/murid", ['murid_ids' => $baru->modelKeys()])
         ->assertStatus(422)
         ->assertJsonPath('code', 'BUSINESS_RULE')
-        ->assertJsonPath('message', 'Kelas TK A1 hanya punya sisa 1 tempat (kapasitas 3), sedangkan yang akan ditempatkan 2 murid.');
+        ->assertJsonPath('message', 'Kelas TK A1 hanya memiliki sisa 1 tempat (kapasitas 3), sedangkan yang akan ditempatkan 2 murid.');
 
     expect($this->kelasA1->muridAktif()->count())->toBe(2);
 });
@@ -53,7 +53,7 @@ it('menolak murid yang sudah punya kelas di tahun ajaran yang sama', function ()
     $this->actingAs($this->kepsek)->postJson("/api/v1/kelas/{$this->kelasA1->id}/murid", ['murid_ids' => [$bima->id]])
         ->assertStatus(422)
         ->assertJsonPath('code', 'BUSINESS_RULE')
-        ->assertJsonPath('message', 'Murid berikut sudah punya kelas di tahun ajaran ini: Bima Saputra (TK A2).');
+        ->assertJsonPath('message', 'Murid berikut sudah memiliki kelas di tahun ajaran ini: Bima Saputra (TK A2).');
 });
 
 it('membolehkan murid punya kelas di tahun ajaran lain', function () {
@@ -110,7 +110,7 @@ it('menolak mengeluarkan murid yang sudah punya rapor di kelas itu', function ()
     $this->actingAs($this->kepsek)->deleteJson("/api/v1/kelas/{$this->kelasA1->id}/murid/{$bima->id}")
         ->assertStatus(422)
         ->assertJsonPath('code', 'BUSINESS_RULE')
-        ->assertJsonPath('message', 'Bima Saputra sudah punya rapor di TK A1 sehingga tidak bisa dikeluarkan dari kelas ini. Kalau murid keluar sekolah, ubah statusnya di data murid.');
+        ->assertJsonPath('message', 'Bima Saputra sudah memiliki rapor di TK A1 sehingga tidak dapat dikeluarkan dari kelas ini. Jika murid keluar sekolah, ubah statusnya di data murid.');
 
     expect($this->kelasA1->murid()->count())->toBe(1);
 });

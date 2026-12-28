@@ -93,7 +93,7 @@ it('memvalidasi potongan dan jatuh tempo', function (array $data, string $field)
 })->with([
     'potongan melebihi nominal' => [['potongan' => 150001], 'potongan'],
     'potongan negatif' => [['potongan' => -1], 'potongan'],
-    'jatuh tempo baru sudah lewat' => [['jatuh_tempo' => '2026-10-04'], 'jatuh_tempo'],
+    'jatuh tempo baru sudah melalui' => [['jatuh_tempo' => '2026-10-04'], 'jatuh_tempo'],
     'format jatuh tempo' => [['jatuh_tempo' => '10-10-2026'], 'jatuh_tempo'],
 ]);
 
@@ -124,7 +124,7 @@ it('menolak potongan yang membuat total di bawah yang sudah dibayar', function (
 
     $this->actingAs($this->kepsek)->putJson("/api/v1/tagihan/{$this->tagihan->id}", ['potongan' => 50001])
         ->assertStatus(422)
-        ->assertJsonPath('errors.potongan.0', 'Tagihan ini sudah dibayar Rp 100.000, jadi potongan paling banyak Rp 50.000.');
+        ->assertJsonPath('errors.potongan.0', 'Tagihan ini sudah dibayar Rp 100.000 sehingga potongan paling banyak Rp 50.000.');
 
     expect($this->tagihan->fresh()?->potongan)->toBe(0);
 });

@@ -161,7 +161,7 @@ class PengaturanService
         }
         $this->pastikanJamAbsensiUrut($sesudah);
         if (($sesudah['ppdb.dibuka'] ?? false) === true && ! $this->tahunAjaranPpdbAda($sesudah['ppdb.tahun_ajaran_id'] ?? null)) {
-            throw new BusinessRuleException('PPDB tidak bisa dibuka sebelum tahun ajaran tujuan PPDB dipilih.');
+            throw new BusinessRuleException('PPDB tidak dapat dibuka sebelum tahun ajaran tujuan PPDB dipilih.');
         }
 
         $gambarLama = $this->semuaGambar($this->semua());
@@ -403,7 +403,7 @@ class PengaturanService
      */
     private function pesanFormat(array $aturan): array
     {
-        $pesan = ['profil.maps_embed_url.regex' => 'Pakai alamat sematan dari Google Maps: Bagikan, Sematkan peta, lalu salin alamat di dalam src="…".'];
+        $pesan = ['profil.maps_embed_url.regex' => 'Gunakan alamat sematan dari Google Maps: Bagikan, Sematkan peta, lalu salin alamat di dalam src="…".'];
         foreach ($aturan as $pola => $satu) {
             if (is_array($satu) && in_array('date_format:H:i', $satu, true)) {
                 $pesan["{$pola}.date_format"] = 'Isi jam dengan format JJ:MM, misalnya 07:15.';
@@ -526,7 +526,7 @@ class PengaturanService
         foreach ($jamKhusus as $urutan => $khusus) {
             $namaHari = now()->isoWeekday($khusus['hari'])->translatedFormat('l');
             if (! in_array($khusus['hari'], $hariKerja, true)) {
-                $pesan["absensi.jam_khusus.{$urutan}.hari"] = "{$namaHari} bukan hari kerja. Jam khusus hanya untuk hari kerja; tambahkan {$namaHari} ke hari kerja atau pakai jam bawaan.";
+                $pesan["absensi.jam_khusus.{$urutan}.hari"] = "{$namaHari} bukan hari kerja. Jam khusus hanya untuk hari kerja; tambahkan {$namaHari} ke hari kerja atau gunakan jam bawaan.";
             }
             $pesan += $this->pesanUrutanJam("absensi.jam_khusus.{$urutan}", $khusus['jam_masuk'], $khusus['jam_pulang'], $namaHari);
         }
@@ -549,7 +549,7 @@ class PengaturanService
             }
             $sebelumnya = $jamTanggal[$urutan - 1] ?? null;
             if ($sebelumnya !== null && $rentang['mulai'] <= $sebelumnya['selesai']) {
-                $pesan["absensi.jam_tanggal.{$urutan}.mulai"] = "Rentang {$rentang['keterangan']} bertumpuk dengan {$sebelumnya['keterangan']}. Satu tanggal hanya boleh punya satu jam.";
+                $pesan["absensi.jam_tanggal.{$urutan}.mulai"] = "Rentang {$rentang['keterangan']} bertumpuk dengan {$sebelumnya['keterangan']}. Satu tanggal hanya boleh memiliki satu jam.";
             }
             $pesan += $this->pesanUrutanJam("absensi.jam_tanggal.{$urutan}", $rentang['jam_masuk'], $rentang['jam_pulang'], $rentang['keterangan']);
         }
@@ -588,7 +588,7 @@ class PengaturanService
         // Satu nama file langsung di folder pengaturan, tanpa `..`, garis miring, atau backslash: Flysystem menormalkan
         // `pengaturan/../guru/x.jpg` menjadi `guru/x.jpg`, dan gambar lama yang diganti nanti dihapus dari disk.
         if (is_string($value) && (preg_match('#\A'.self::FOLDER_GAMBAR.'/[A-Za-z0-9_-]+\.jpg\z#', $value) !== 1 || ! Storage::disk(MediaService::DISK_PUBLIK)->exists($value))) {
-            $fail('Gambar tidak ditemukan. Unggah gambar lewat POST /pengaturan/upload lalu kirim path-nya.');
+            $fail('Gambar tidak ditemukan. Unggah gambar melalui POST /pengaturan/upload lalu kirim path-nya.');
         }
     }
 
@@ -667,7 +667,7 @@ class PengaturanService
         }
 
         $disk->delete($tidakDipakai);
-        Log::info('Gambar pengaturan yang tidak dipakai dihapus.', ['jumlah' => count($tidakDipakai), 'path' => $tidakDipakai]);
+        Log::info('Gambar pengaturan yang tidak digunakan dihapus.', ['jumlah' => count($tidakDipakai), 'path' => $tidakDipakai]);
 
         return count($tidakDipakai);
     }

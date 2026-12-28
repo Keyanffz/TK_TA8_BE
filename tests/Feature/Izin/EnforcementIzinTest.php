@@ -53,7 +53,7 @@ it('menolak guru tanpa izin modul dengan 403 dan pesan izin yang perlu diminta',
     $this->actingAs(guruDenganIzin()->user)->json($metode, $url)
         ->assertForbidden()
         ->assertJsonPath('code', 'FORBIDDEN')
-        ->assertJsonPath('message', "Anda belum punya izin {$level} {$label}. Minta Kepala Sekolah menambahkannya di halaman Hak Akses Guru.");
+        ->assertJsonPath('message', "Anda belum memiliki izin {$level} {$label}. Minta Kepala Sekolah menambahkannya di halaman Hak Akses Guru.");
 })->with('rute modul');
 
 it('meloloskan guru dengan izin modul pada level yang diminta', function (string $modul, string $level, string $metode, string $url) {
