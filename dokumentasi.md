@@ -55,6 +55,7 @@ REST API untuk sistem informasi TK Tarbiyatul Athfal 8. Dipakai oleh frontend Ne
 | Sisa temuan audit Desember: kode acak di kartu akun, laporan gagal import .xlsx, cakupan guru, dan temuan ringan (branch `be/temuan-sisa-desember`; FE `fe/temuan-sisa-desember`) | Selesai, menunggu review; lihat Changelog |
 | Token aplikasi mobile bertahan 30 hari tanpa dipakai (branch `be/token-mobile-30-hari`) | Selesai, disetujui pemilik repo; di-merge (PR #44) |
 | Push ke aplikasi mobile lewat FCM (branch `be/push-fcm`) | Selesai, menunggu review; test SQLite, Pint, PHPStan, `check:slop`; pengiriman ke Firebase sungguhan belum diuji |
+| Push untuk guru dan Kepala Sekolah, `PUT /perangkat` (`main`, belum commit) | Selesai, menunggu review; test SQLite, Pint, PHPStan, `check:slop`, ekspor `api.json`, pendaftaran HP dari aplikasi di emulator; pengiriman ke Firebase sungguhan belum diuji |
 
 Endpoint yang sudah ada (prefix `/api/v1`):
 
@@ -62,11 +63,11 @@ Endpoint yang sudah ada (prefix `/api/v1`):
 |---|---|
 | Umum | `GET /health`, `GET /media/{token}` (signed URL file private) |
 | Auth publik | `POST /auth/staff/google` (guru, Kepala Sekolah), `POST /auth/staff/login`, `POST /auth/forgot-password`, `POST /auth/reset-password` (Kepala Sekolah), `POST /auth/wali/login` |
-| Auth (login) | `GET /auth/me`, `POST /auth/logout` (semua), `PUT /auth/password` (Kepala Sekolah, wali murid; tetap terbuka saat wajib ganti password), `PUT /auth/profil` (semua) |
+| Auth (login) | `GET /auth/me`, `POST /auth/logout` (semua), `PUT /auth/password` (Kepala Sekolah, wali murid; tetap terbuka saat wajib ganti password), `PUT /auth/profil` (semua), `PUT /perangkat` (semua; daftarkan HP untuk push) |
 | Guru (SA) | `GET/POST /guru`, `GET/PUT /guru/{id}`, `PATCH /guru/{id}/status` (tanpa hapus), `POST /guru/{id}/reset-google` |
 | Hak akses guru (SA) | `GET /izin`, `PUT /guru/{id}/izin`, `POST /guru/{id}/izin/preset`; izin guru juga ada di `GET /guru` |
 | Wali murid (SA) | `GET /wali-murid`, `GET /wali-murid/{id}`, `PUT /wali-murid/{id}`, `PATCH /wali-murid/{id}/status`, `POST /wali-murid/{id}/reset-password` |
-| Wali (W) | `PUT /wali/profil`, `PUT /wali/perangkat` (daftarkan HP untuk push), `POST /wali/tambah-anak`, `GET /wali/anak`, `PATCH /wali/anak/{id}` (lengkapi isian formulir yang masih kosong) |
+| Wali (W) | `PUT /wali/profil`, `PUT /wali/perangkat` (sama dengan `PUT /perangkat`, dipakai aplikasi 1.0.2), `POST /wali/tambah-anak`, `GET /wali/anak`, `PATCH /wali/anak/{id}` (lengkapi isian formulir yang masih kosong) |
 | Tahun ajaran | `GET /tahun-ajaran` (SA, G), `POST /tahun-ajaran`, `PUT/DELETE /tahun-ajaran/{id}`, `POST /tahun-ajaran/{id}/aktifkan` (SA) |
 | Kelas | `GET /kelas`, `GET /kelas/{id}` (SA, G terbatas), `POST /kelas`, `PUT/DELETE /kelas/{id}`, `POST /kelas/{id}/murid`, `DELETE /kelas/{id}/murid/{murid_id}`, `POST /kelas/kenaikan` (SA) |
 | Murid | `GET /murid`, `GET /murid/{id}` (SA dan izin lihat data murid semua, G terbatas, W anak sendiri; filter `tahun_lulus` untuk alumni, `menunggu_nis` untuk murid tanpa NIS, `data_lengkap` untuk formulir yang belum lengkap), `GET /murid/tahun-lulus` (izin lihat data murid), `POST /murid`, `PUT/DELETE /murid/{id}`, `PATCH /murid/{id}/berkas`, `GET /murid/{id}/kartu-akun`, `PATCH /murid/{id}/status`, `POST /murid/status-massal`, `GET /murid/import/template`, `POST /murid/import/pratinjau`, `POST /murid/import` (izin kelola data murid), `PATCH /murid/{id}/wali/{wali_murid_id}`, `DELETE /murid/{id}/wali/{wali_murid_id}` (SA) |
@@ -100,6 +101,13 @@ Command (bisa dijalankan manual, semua punya `--dry-run`): `tagihan:generate [--
 ## Keputusan menunggu review
 
 Keputusan yang diambil saat pengerjaan dan belum disetujui pemilik repo. Mohon ditinjau; yang tidak disetujui akan diubah.
+
+### Push untuk guru dan Kepala Sekolah (`main`, belum commit)
+
+Endpoint `PUT /perangkat` disetujui pemilik repo 28 Desember 2026; yang berikut kupilih sendiri.
+
+1. **Yang tidak dikirim sebagai push**: `absensi_tercatat`, karena penerimanya baru saja absen dari HP yang sama, dan `rapor_diajukan`, karena dikirim satu per anak dan satu kelas bisa membunyikan HP Kepala Sekolah puluhan kali. Keduanya tetap ada di daftar notifikasi, dan jumlah rapor yang menunggu tetap tampil di dashboard.
+2. **Yang halamannya belum ada di aplikasi** (rapor perlu revisi, pendaftar PPDB, wali tertaut, tagihan belum dibuat) tetap dikirim. Ketukannya membuka daftar notifikasi, dan pesan lengkapnya terbaca di sana.
 
 ### Sisa temuan audit Desember (branch `be/temuan-sisa-desember`)
 
@@ -1090,7 +1098,6 @@ Diambil selama Fase 3:
 ## Saran dari Claude
 
 - Payment gateway (Midtrans), supaya wali bisa membayar tagihan tanpa mengunggah bukti transfer dan menunggu verifikasi manual; belum dibuat karena A2.5 menetapkannya sebagai pengembangan nanti, di luar desain saat ini.
-- Push notification lewat FCM, supaya notifikasi sampai ke HP tanpa membuka website; belum dibuat karena A2.11 menundanya sampai aplikasi Flutter dibuat.
 
 ## Akun seed
 
@@ -1122,6 +1129,15 @@ Diambil selama Fase 3:
   Total 61 akun wali: 44 sudah dipakai, 10 wajib ganti password (`TA20250022`–`TA20250030` dan `TA20270001`), 7 nonaktif (`TA20250004`–`TA20250010`, akun otomatis adik yang ditambahkan ke akun kakaknya). Nama wali dan tanggal lahir anak diacak faker setiap seeding. Token Tinker untuk wali tidak diperlukan lagi.
 
 ## Changelog
+
+### Push untuk guru dan Kepala Sekolah (`main`, belum commit)
+
+Fase 9 aplikasi mobile guru. Tanpa migration dan paket baru.
+
+- `PUT /perangkat` untuk semua role, memakai controller dan request yang sama dengan `PUT /wali/perangkat`. Endpoint lama tidak berubah karena dipakai aplikasi 1.0.2. `PerangkatController` dan `DaftarkanPerangkatRequest` pindah dari folder `Wali` ke `Auth`.
+- `NotifikasiDatabase::via()` tidak lagi dibatasi ke wali murid. `JenisNotifikasi::lewatPush()` mengecualikan `absensi_tercatat` dan `rapor_diajukan`.
+- Reset tautan Google, ganti email, dan penonaktifan guru sudah mencabut token login, jadi push-nya ikut berhenti tanpa kode tambahan.
+- Test: isi push tiap jenis untuk staff, dua jenis yang tidak dikirim, pendaftaran HP per role, dan push yang berhenti sesudah keluar, reset Google, dan dinonaktifkan.
 
 ### Push ke aplikasi mobile lewat FCM (branch `be/push-fcm`)
 
