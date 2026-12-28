@@ -44,8 +44,7 @@ abstract class NotifikasiDatabase extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        // Aplikasi mobile baru untuk wali murid.
-        $lewatPush = $notifiable instanceof User && $notifiable->role === Role::WaliMurid && app(PushFcmService::class)->aktif();
+        $lewatPush = $notifiable instanceof User && $this->jenis()->lewatPush() && app(PushFcmService::class)->aktif();
 
         return $lewatPush ? ['database', SaluranFcm::class] : ['database'];
     }

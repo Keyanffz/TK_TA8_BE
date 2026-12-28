@@ -93,6 +93,7 @@ it('menolak token guru di endpoint khusus Kepala Sekolah dengan 403', function (
 it('membatasi role di setiap route login kecuali route bersama yang dipakai semua role', function () {
     $routeBersama = [
         'GET api/v1/auth/me', 'POST api/v1/auth/logout', 'PUT api/v1/auth/profil',
+        'PUT api/v1/perangkat',
         'GET api/v1/dashboard',
         'GET api/v1/murid', 'GET api/v1/murid/{id}',
         'GET api/v1/tagihan', 'GET api/v1/tagihan/{id}',

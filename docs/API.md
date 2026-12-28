@@ -20,6 +20,7 @@ Sumbernya tiga, jangan disalin ke sini:
 |---|---|
 | `/public/*` | pengunjung tanpa login: profil, pengumuman, agenda, galeri, guru, PPDB |
 | `/auth/*` | login staff, Google, dan wali; profil dan password sendiri |
+| `/perangkat` | semua role: pendaftaran HP untuk push |
 | `/guru`, `/izin`, `/wali-murid`, `/log-aktivitas` | Kepala Sekolah |
 | `/tahun-ajaran`, `/kelas`, `/murid` | Kepala Sekolah, guru sesuai kelas atau izin; wali hanya anaknya di `/murid` |
 | `/jenis-tagihan`, `/keringanan`, `/tagihan`, `/pembayaran`, `/laporan` | izin `keuangan`; wali melihat tagihan anaknya |
@@ -27,7 +28,7 @@ Sumbernya tiga, jangan disalin ke sini:
 | `/absensi`, `/kelas/{id}/absensi-murid` | guru dan Kepala Sekolah |
 | `/pendaftaran` | Kepala Sekolah, wali (kakak/adik) |
 | `/pengaturan`, `/galeri-album` | Kepala Sekolah, izin `konten_website` |
-| `/wali/*` | wali murid: profil, anak, tambah anak, pendaftaran HP untuk push |
+| `/wali/*` | wali murid: profil, anak, tambah anak, dan pendaftaran HP yang dipakai aplikasi 1.0.2 |
 
 ## Mengubah kontrak
 
