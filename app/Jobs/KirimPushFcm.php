@@ -9,7 +9,7 @@ use Illuminate\Foundation\Queue\Queueable;
 
 /**
  * Satu push ke satu HP. Dipisah per HP supaya token yang rusak atau gangguan FCM tidak menghentikan pengiriman ke
- * penerima lain; pengumuman dikirim ke ratusan wali dalam satu job.
+ * penerima lain; pengumuman dikirim ke ratusan akun dalam satu job.
  */
 class KirimPushFcm implements ShouldQueue
 {
@@ -27,7 +27,7 @@ class KirimPushFcm implements ShouldQueue
 
     public function handle(PushFcmService $fcm): void
     {
-        // Dibaca ulang karena wali bisa sudah keluar dari HP itu selama job menunggu.
+        // Dibaca ulang karena penerimanya bisa sudah keluar dari HP itu selama job menunggu.
         $token = User::query()->find($this->userId)?->tokenPush()->find($this->tokenId);
 
         if ($token !== null && ! $fcm->kirim((string) $token->getAttribute('fcm_token'), $this->push)) {

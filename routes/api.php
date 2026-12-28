@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\AbsensiMurid\AbsensiMuridController;
 use App\Http\Controllers\Api\V1\AbsensiMurid\HariSekolahKelasController;
 use App\Http\Controllers\Api\V1\Agenda\AgendaController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\Auth\PerangkatController;
 use App\Http\Controllers\Api\V1\Auth\ProfilController;
 use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
 use App\Http\Controllers\Api\V1\Dashboard\DashboardController;
@@ -36,7 +37,6 @@ use App\Http\Controllers\Api\V1\Rapor\ElemenPenilaianController;
 use App\Http\Controllers\Api\V1\Rapor\RaporController;
 use App\Http\Controllers\Api\V1\TahunAjaran\TahunAjaranController;
 use App\Http\Controllers\Api\V1\Wali\AnakController;
-use App\Http\Controllers\Api\V1\Wali\PerangkatController;
 use App\Http\Controllers\Api\V1\Wali\ProfilWaliController;
 use App\Http\Controllers\Api\V1\WaliMurid\WaliMuridController;
 use Illuminate\Support\Facades\Route;
@@ -68,6 +68,7 @@ Route::middleware(['auth:sanctum', 'akun.aktif', 'throttle:api'])->prefix('auth'
 
 Route::middleware(['auth:sanctum', 'akun.aktif', 'password.diganti', 'throttle:api'])->group(function () {
     Route::put('/auth/profil', [ProfilController::class, 'perbarui'])->middleware('throttle:unggah-foto');
+    Route::put('/perangkat', PerangkatController::class);
 
     // Tidak bisa didelegasikan ke guru (A2.13), atau tidak termasuk modul izin mana pun.
     Route::middleware('role:super_admin')->group(function () {

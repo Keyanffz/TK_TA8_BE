@@ -52,4 +52,13 @@ enum JenisNotifikasi: string
             self::AbsensiSusulanDiberikan => 'Akses absen susulan',
         };
     }
+
+    /**
+     * Yang tidak dikirim ke HP: absen yang baru saja dikirim penerimanya sendiri, dan rapor yang diajukan satu per anak,
+     * jadi satu kelas bisa membunyikan HP Kepala Sekolah puluhan kali. Keduanya tetap ada di daftar notifikasi.
+     */
+    public function lewatPush(): bool
+    {
+        return ! in_array($this, [self::AbsensiTercatat, self::RaporDiajukan], true);
+    }
 }
