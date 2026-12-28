@@ -78,7 +78,7 @@ it('mencatat cicilan tunai: tagihan tetap belum bayar dengan sisanya dan wali di
     Notification::assertSentTo([$this->ibu->user, $this->ayah->user], PembayaranDiterimaNotification::class, fn ($notifikasi, $channels, $penerima) => $notifikasi->toDatabase($penerima) === [
         'jenis' => 'pembayaran_diterima',
         'judul' => 'Pembayaran diterima',
-        'pesan' => 'Pembayaran SPP Oktober 2026 untuk Aisyah sebesar Rp 100.000 sudah diterima. Sisa tagihan Rp 50.000. Kwitansi bisa diunduh dari halaman tagihan.',
+        'pesan' => 'Pembayaran SPP Oktober 2026 untuk Aisyah sebesar Rp 100.000 sudah diterima. Sisa tagihan Rp 50.000. Kwitansi dapat diunduh dari halaman tagihan.',
         'url' => "/dashboard/tagihan/{$this->tagihan->id}",
     ]);
     $log = Activity::query()->where('log_name', 'pembayaran')->where('event', 'dicatat')->sole();

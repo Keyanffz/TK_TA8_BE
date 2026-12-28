@@ -176,7 +176,7 @@ it('membatasi akun yang wajib ganti password ke /auth/me, ganti password, dan lo
         $this->withToken($token)->{$metode}($url)
             ->assertForbidden()
             ->assertJsonPath('code', 'PASSWORD_WAJIB_DIGANTI')
-            ->assertJsonPath('message', 'Ganti password awal Anda terlebih dahulu sebelum memakai fitur lain.');
+            ->assertJsonPath('message', 'Ganti password awal Anda terlebih dahulu sebelum menggunakan fitur lain.');
     }
 
     $this->withToken($token)->postJson('/api/v1/auth/logout')->assertOk();

@@ -62,7 +62,7 @@ it('tetap menolak absen di hari yang bukan hari kerja walau termasuk rentang jam
 
     $this->actingAs($this->guru)->post('/api/v1/absensi', isianAbsen())
         ->assertStatus(422)
-        ->assertJsonPath('message', 'Hari Minggu bukan hari kerja, jadi tidak ada absensi.');
+        ->assertJsonPath('message', 'Hari Minggu bukan hari kerja sehingga tidak ada absensi.');
 });
 
 it('memakai jam pulang per tanggal untuk pulang lebih awal', function () {
@@ -72,7 +72,7 @@ it('memakai jam pulang per tanggal untuk pulang lebih awal', function () {
     $this->actingAs($this->guru)->getJson('/api/v1/absensi/hari-ini')->assertJsonPath('data.pulang.boleh_lebih_awal', true);
     $this->actingAs($this->guru)->post('/api/v1/absensi', isianAbsen('pulang'))
         ->assertStatus(422)
-        ->assertJsonPath('message', 'Absen pulang baru bisa mulai pukul 12:00. Kalau perlu pulang lebih awal, tulis alasannya di keterangan.');
+        ->assertJsonPath('message', 'Absen pulang baru dapat dilakukan mulai pukul 12:00. Jika perlu pulang lebih awal, tulis alasannya di keterangan.');
 });
 
 it('menandai tidak hadir setelah jam tutup per tanggal, bukan jam tutup bawaan', function () {

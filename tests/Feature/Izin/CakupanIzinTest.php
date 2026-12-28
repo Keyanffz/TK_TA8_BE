@@ -121,7 +121,7 @@ it('membolehkan izin kelola laporan absensi mengoreksi peserta lain tetapi tidak
     $this->patchJson("/api/v1/absensi/{$milikDwi->id}/koreksi", ['status' => 'hadir', 'catatan' => 'Ikut rapat di dinas.'])->assertOk();
     $this->patchJson("/api/v1/absensi/{$milikSendiri->id}/koreksi", ['status' => 'hadir', 'catatan' => 'Lupa absen.'])
         ->assertStatus(422)
-        ->assertJsonPath('message', 'Absensi Anda sendiri hanya bisa dikoreksi atau dicatat Kepala Sekolah.');
+        ->assertJsonPath('message', 'Absensi Anda sendiri hanya dapat dikoreksi atau dicatat Kepala Sekolah.');
 
     expect($milikDwi->fresh()?->status)->toBe(StatusAbsensi::Hadir)
         ->and($milikSendiri->fresh()?->status)->toBe(StatusAbsensi::TidakHadir);

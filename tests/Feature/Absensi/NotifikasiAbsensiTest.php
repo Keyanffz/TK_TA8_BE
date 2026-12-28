@@ -90,7 +90,7 @@ it('memberi tahu peserta saat Kepala Sekolah mencatat absensinya', function (arr
         'url' => '/mudarris/absensi/riwayat?bulan=2026-09',
     ]);
 })->with([
-    'absen masuk' => [['tanggal' => '2026-09-28', 'status' => 'izin', 'catatan' => 'Izin lewat WhatsApp.'], 'Kepala Sekolah mencatat absen masuk Senin, 28 September 2026 dengan status Izin. Catatan: Izin lewat WhatsApp.'],
+    'absen masuk' => [['tanggal' => '2026-09-28', 'status' => 'izin', 'catatan' => 'Izin melalui WhatsApp.'], 'Kepala Sekolah mencatat absen masuk Senin, 28 September 2026 dengan status Izin. Catatan: Izin melalui WhatsApp.'],
     'absen pulang' => [['jenis' => 'pulang', 'catatan' => 'Pulang bersama rombongan pukul 12.00'], 'Kepala Sekolah mencatat absen pulang Selasa, 29 September 2026. Catatan: Pulang bersama rombongan pukul 12.00.'],
 ]);
 

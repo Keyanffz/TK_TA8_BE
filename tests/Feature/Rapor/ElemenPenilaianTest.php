@@ -56,7 +56,7 @@ it('menolak menghapus elemen yang sudah dipakai di rapor, dan menghapus yang bel
     $this->actingAs($this->kepsek)->deleteJson("/api/v1/elemen-penilaian/{$dipakai->id}")
         ->assertStatus(422)
         ->assertJsonPath('code', 'BUSINESS_RULE')
-        ->assertJsonPath('message', 'Elemen Nilai Agama & Budi Pekerti sudah dipakai di rapor sehingga tidak bisa dihapus. Nonaktifkan elemen ini supaya tidak muncul di rapor baru.');
+        ->assertJsonPath('message', 'Elemen Nilai Agama & Budi Pekerti sudah digunakan di rapor sehingga tidak dapat dihapus. Nonaktifkan elemen ini agar tidak muncul di rapor baru.');
 
     $this->actingAs($this->kepsek)->deleteJson("/api/v1/elemen-penilaian/{$belum->id}")->assertOk();
     expect(ElemenPenilaian::query()->orderBy('urutan')->pluck('kode')->all())->toBe(['NAB', 'LITERASI_STEAM']);

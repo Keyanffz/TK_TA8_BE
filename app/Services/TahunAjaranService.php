@@ -47,7 +47,7 @@ class TahunAjaranService
     public function hapus(TahunAjaran $tahunAjaran): void
     {
         if ($tahunAjaran->is_aktif) {
-            throw new BusinessRuleException('Tahun ajaran yang sedang aktif tidak bisa dihapus. Aktifkan tahun ajaran lain terlebih dahulu.');
+            throw new BusinessRuleException('Tahun ajaran yang sedang aktif tidak dapat dihapus. Aktifkan tahun ajaran lain terlebih dahulu.');
         }
 
         $dipakai = $tahunAjaran->kelas()->exists()
@@ -56,11 +56,11 @@ class TahunAjaranService
             || $tahunAjaran->pendaftaran()->exists();
 
         if ($dipakai) {
-            throw new BusinessRuleException("Tahun ajaran {$tahunAjaran->nama} sudah punya kelas, tagihan, atau pendaftar PPDB sehingga tidak bisa dihapus.");
+            throw new BusinessRuleException("Tahun ajaran {$tahunAjaran->nama} sudah memiliki kelas, tagihan, atau pendaftar PPDB sehingga tidak dapat dihapus.");
         }
 
         if ((int) Pengaturan::query()->where('kunci', 'ppdb.tahun_ajaran_id')->value('nilai') === $tahunAjaran->id) {
-            throw new BusinessRuleException("Tahun ajaran {$tahunAjaran->nama} dipakai sebagai tujuan PPDB. Ganti tahun ajaran PPDB di pengaturan terlebih dahulu.");
+            throw new BusinessRuleException("Tahun ajaran {$tahunAjaran->nama} digunakan sebagai tujuan PPDB. Ganti tahun ajaran PPDB di pengaturan terlebih dahulu.");
         }
 
         $tahunAjaran->delete();

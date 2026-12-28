@@ -43,7 +43,7 @@ class NisMuridController extends Controller
 
         $pesan = match (true) {
             $nisLama !== null => "NIS {$murid->nama_lengkap} diubah dari {$nisLama} menjadi {$murid->nis}.",
-            $akunDibuat => "NIS {$murid->nis} tersimpan untuk {$murid->nama_lengkap}. Akun wali dibuat dengan username {$murid->nis}; kartu akunnya bisa diunduh.",
+            $akunDibuat => "NIS {$murid->nis} tersimpan untuk {$murid->nama_lengkap}. Akun wali dibuat dengan username {$murid->nis}; kartu akunnya dapat diunduh.",
             default => "NIS {$murid->nis} tersimpan untuk {$murid->nama_lengkap}.",
         };
 

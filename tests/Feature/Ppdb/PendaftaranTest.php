@@ -41,7 +41,7 @@ beforeEach(function () {
 });
 
 /** Sama untuk NIK murid dan NIK pendaftar lain, supaya orang luar tidak bisa membedakannya. */
-const PESAN_NIK_PENDAFTAR = 'Pendaftaran dengan NIK ini tidak bisa diproses secara online. Hubungi sekolah untuk memeriksa datanya.';
+const PESAN_NIK_PENDAFTAR = 'Pendaftaran dengan NIK ini tidak dapat diproses secara online. Hubungi sekolah untuk memeriksa datanya.';
 
 function aturPpdb(array $nilai): void
 {
@@ -514,7 +514,7 @@ it('mencatat pendaftar mundur, menyembunyikannya dari daftar, membebaskan kuota,
     $ketiga = daftarPpdbPublik($this, ['nik' => '3374015402230003', 'nama_lengkap' => 'Salsa Aulia', 'nama_panggilan' => 'Salsa']);
     $this->actingAs($this->kepsek)->postJson("/api/v1/pendaftaran/{$pertama->id}/batalkan-mundur")
         ->assertStatus(422)
-        ->assertJsonPath('message', 'Kuota PPDB tahun ajaran 2027/2028 sudah penuh, jadi pendaftaran PPDB-2027-0001 tidak bisa dikembalikan.');
+        ->assertJsonPath('message', 'Kuota PPDB tahun ajaran 2027/2028 sudah penuh sehingga pendaftaran PPDB-2027-0001 tidak dapat dikembalikan.');
 
     $this->actingAs($this->kepsek)->postJson("/api/v1/pendaftaran/{$ketiga->id}/tolak", ['alasan' => 'Usia belum cukup.'])->assertOk();
     $this->actingAs($this->kepsek)->postJson("/api/v1/pendaftaran/{$pertama->id}/batalkan-mundur")
@@ -531,7 +531,7 @@ it('membolehkan anak yang mundur mendaftar lagi dengan NIK yang sama', function 
     $this->postJson('/api/v1/public/pendaftaran', dataPendaftaran())->assertCreated();
     $this->actingAs($this->kepsek)->postJson("/api/v1/pendaftaran/{$pendaftaran->id}/batalkan-mundur")
         ->assertStatus(422)
-        ->assertJsonPath('message', 'Anak dengan NIK ini sudah punya pendaftaran PPDB yang sedang diproses atau sudah diterima.');
+        ->assertJsonPath('message', 'Anak dengan NIK ini sudah memiliki pendaftaran PPDB yang sedang diproses atau sudah diterima.');
 });
 
 it('menghapus murid pendaftar yang mundur setelah diterima dan tidak bisa dikembalikan', function () {
@@ -565,7 +565,7 @@ it('menolak mundur setelah diterima kalau murid sudah punya tagihan', function (
 
     $this->actingAs($this->kepsek)->postJson("/api/v1/pendaftaran/{$pendaftaran->id}/mengundurkan-diri")
         ->assertStatus(422)
-        ->assertJsonPath('message', 'Nadia Putri Rahma sudah punya tagihan, rapor, atau absensi, jadi dianggap sudah mulai sekolah. Ubah status muridnya menjadi Keluar.');
+        ->assertJsonPath('message', 'Nadia Putri Rahma sudah memiliki tagihan, rapor, atau absensi sehingga dianggap sudah mulai sekolah. Ubah status muridnya menjadi Keluar.');
     expect($pendaftaran->fresh()?->status)->toBe(StatusPendaftaran::Diterima);
 });
 
@@ -597,7 +597,7 @@ it('membatasi satu akun wali 3 pendaftaran berjalan per tahun ajaran', function 
     $this->actingAs($this->ibuSari->user)->postJson('/api/v1/pendaftaran', dataPendaftaran())
         ->assertStatus(422)
         ->assertJsonPath('code', 'BUSINESS_RULE')
-        ->assertJsonPath('message', 'Satu akun bisa mendaftarkan paling banyak 3 anak untuk tahun ajaran 2027/2028. Hubungi sekolah kalau ada anak lain yang ingin didaftarkan.');
+        ->assertJsonPath('message', 'Satu akun dapat mendaftarkan paling banyak 3 anak untuk tahun ajaran 2027/2028. Hubungi sekolah jika ada anak lain yang ingin didaftarkan.');
 
     $lama->first()?->update(['status' => StatusPendaftaran::Ditolak]);
     $this->postJson('/api/v1/pendaftaran', dataPendaftaran())->assertCreated();
@@ -635,7 +635,7 @@ it('menolak menerima pendaftar yang NIK-nya sudah dipakai murid lain dengan pesa
     $this->actingAs($this->kepsek)->postJson("/api/v1/pendaftaran/{$pendaftaran->id}/terima", [])
         ->assertStatus(422)
         ->assertJsonPath('code', 'BUSINESS_RULE')
-        ->assertJsonPath('message', 'NIK pendaftar ini sudah dipakai murid Nadia Putri Rahma. Periksa data keduanya; tolak pendaftaran ini kalau anaknya sama.');
+        ->assertJsonPath('message', 'NIK pendaftar ini sudah digunakan murid Nadia Putri Rahma. Periksa data keduanya; tolak pendaftaran ini jika anaknya sama.');
     expect($pendaftaran->fresh()?->status)->toBe(StatusPendaftaran::Diverifikasi);
 });
 

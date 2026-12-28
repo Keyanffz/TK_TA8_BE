@@ -83,9 +83,9 @@ it('menolak NIS yang formatnya salah, terlalu panjang, atau sudah dipakai', func
 })->with([
     'karakter lain' => [fn () => null, 'TA#001', 'NIS hanya boleh berisi huruf, angka, titik, strip, dan garis miring.'],
     'lebih dari 20 karakter' => [fn () => null, str_repeat('1', 21), 'NIS maksimal 20 karakter.'],
-    'dipakai murid lain' => [fn () => Murid::factory()->create(['nis' => 'TA001', 'nama_lengkap' => 'Bima Satria']), 'ta001', 'NIS TA001 sudah dipakai Bima Satria.'],
-    'dipakai murid yang sudah dihapus' => [fn () => Murid::factory()->create(['nis' => 'TA001', 'nama_lengkap' => 'Bima Satria'])->delete(), 'TA001', 'NIS TA001 sudah dipakai Bima Satria.'],
-    'dipakai username akun lain' => [fn () => User::factory()->waliMurid()->create(['username' => 'TA001']), 'TA001', 'NIS TA001 sudah dipakai sebagai username akun wali murid lain.'],
+    'digunakan murid lain' => [fn () => Murid::factory()->create(['nis' => 'TA001', 'nama_lengkap' => 'Bima Satria']), 'ta001', 'NIS TA001 sudah digunakan Bima Satria.'],
+    'digunakan murid yang sudah dihapus' => [fn () => Murid::factory()->create(['nis' => 'TA001', 'nama_lengkap' => 'Bima Satria'])->delete(), 'TA001', 'NIS TA001 sudah digunakan Bima Satria.'],
+    'digunakan username akun lain' => [fn () => User::factory()->waliMurid()->create(['username' => 'TA001']), 'TA001', 'NIS TA001 sudah digunakan sebagai username akun wali murid lain.'],
 ]);
 
 it('mengubah NIS mengganti username akun otomatisnya dan memberi tahu walinya tanpa mencabut sesi', function () {
@@ -164,7 +164,7 @@ it('pratinjau tabel menandai semua baris dobel dan menghitung akun wali yang aka
             ['NIS TA001 dobel dengan Salma Azzahra.'],
             ['NIS TA001 dobel dengan Raka Aditya Pratama.'],
             [],
-            ['Dimas Prasetyo sudah punya NIS TA900.'],
+            ['Dimas Prasetyo sudah memiliki NIS TA900.'],
             ['Murid dengan ID 999 tidak ditemukan.'],
             ['NIS wajib diisi.'],
         ])
@@ -288,7 +288,7 @@ it('menolak file NIS yang bukan xlsx, tanpa kolom wajib, atau tanpa data', funct
         ->assertJsonPath('errors.file.0', $pesan);
 })->with([
     'CSV' => [fn () => UploadedFile::fake()->createWithContent('nis.csv', "id,nama_lengkap,nis\n1,Raka,TA001\n"), 'File harus berformat .xlsx.'],
-    'kolom nis hilang' => [fn () => fileNis([[1, 'Raka']], ['id', 'nama_lengkap']), 'Kolom nis tidak ada di file. Pakai file dari tombol Unduh Daftar Murid.'],
+    'kolom nis hilang' => [fn () => fileNis([[1, 'Raka']], ['id', 'nama_lengkap']), 'Kolom nis tidak ada di file. Gunakan file dari tombol Unduh Daftar Murid.'],
     'hanya judul kolom' => [fn () => fileNis([]), 'File tidak berisi data murid. Isi NIS mulai baris kedua, di bawah judul kolom.'],
     '501 baris' => [fn () => fileNis(array_map(fn (int $id): array => [$id, "Murid {$id}", null, "TA{$id}"], range(1, 501))), 'File berisi 501 baris, sedangkan satu kali simpan maksimal 500 baris. Bagi menjadi beberapa file.'],
     'sel jauh di bawah data' => [fn () => fileNis([[1, 'Raka', null, 'TA001'], ...array_fill(0, 1000, []), [2, 'Salma', null, 'TA002']]), 'File berisi sel di bawah baris 1000. Hapus baris kosong berformat di bawah data, atau bagi menjadi beberapa file.'],

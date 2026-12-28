@@ -81,7 +81,7 @@ class KenaikanKelasService
         $tanpaKelas = $murid->reject(fn (Murid $satu): bool => $penempatan->has($satu->id));
 
         if ($tanpaKelas->isNotEmpty()) {
-            throw new BusinessRuleException("Murid berikut tidak punya kelas aktif di tahun ajaran {$asal->nama}: ".$tanpaKelas->pluck('nama_lengkap')->join(', ').'.');
+            throw new BusinessRuleException("Murid berikut tidak memiliki kelas aktif di tahun ajaran {$asal->nama}: ".$tanpaKelas->pluck('nama_lengkap')->join(', ').'.');
         }
 
         return $penempatan;
@@ -132,7 +132,7 @@ class KenaikanKelasService
                 'tanggal' => $asal->tanggal_selesai->copy(),
                 'tahun_lulus' => $asal->tanggal_selesai->year,
                 'sekolah_tujuan' => null,
-                'keterangan' => "Lulus lewat kenaikan kelas tahun ajaran {$asal->nama}.",
+                'keterangan' => "Lulus melalui kenaikan kelas tahun ajaran {$asal->nama}.",
             ], $kepalaSekolah);
         }
     }

@@ -130,7 +130,7 @@ it('membuat akun guru aktif tanpa password dengan email Google huruf kecil', fun
         'foto' => UploadedFile::fake()->image('guru.jpg', 800, 1000),
     ]))
         ->assertCreated()
-        ->assertJsonPath('message', 'Akun guru Nur Aini dibuat. Guru bisa masuk dengan akun Google nur.aini@gmail.com.')
+        ->assertJsonPath('message', 'Akun guru Nur Aini dibuat. Guru dapat masuk dengan akun Google nur.aini@gmail.com.')
         ->assertJsonPath('data.user.email', 'nur.aini@gmail.com')
         ->assertJsonPath('data.user.status', 'aktif')
         ->assertJsonPath('data.izin', ['keuangan' => null, 'konten_website' => null, 'laporan_absensi' => null, 'data_murid' => null, 'pengumuman' => null])
@@ -242,7 +242,7 @@ it('menolak menonaktifkan profil Kepala Sekolah', function () {
     $this->actingAs($this->kepsek)->patchJson("/api/v1/guru/{$this->kepsek->guru?->id}/status", ['status' => 'nonaktif'])
         ->assertStatus(422)
         ->assertJsonPath('code', 'BUSINESS_RULE')
-        ->assertJsonPath('message', 'Profil Kepala Sekolah tidak bisa dinonaktifkan.');
+        ->assertJsonPath('message', 'Profil Kepala Sekolah tidak dapat dinonaktifkan.');
 });
 
 it('hanya menerima status aktif atau nonaktif', function (string $status) {

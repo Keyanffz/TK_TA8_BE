@@ -14,7 +14,7 @@ class IzinKurangException extends RuntimeException
 {
     public static function untuk(ModulIzin $modul, LevelIzin $level): self
     {
-        return new self("Anda belum punya izin {$level->value} {$modul->label()}. Minta Kepala Sekolah menambahkannya di halaman Hak Akses Guru.");
+        return new self("Anda belum memiliki izin {$level->value} {$modul->label()}. Minta Kepala Sekolah menambahkannya di halaman Hak Akses Guru.");
     }
 
     public static function khususKepalaSekolah(): self
@@ -24,6 +24,6 @@ class IzinKurangException extends RuntimeException
 
     public static function khususWaliKelas(): self
     {
-        return new self('Hari sekolah dan tanggal libur kelas hanya bisa diubah wali kelas dan Kepala Sekolah.');
+        return new self('Hari sekolah dan tanggal libur kelas hanya dapat diubah wali kelas dan Kepala Sekolah.');
     }
 }

@@ -101,7 +101,7 @@ class AuthService
         }
 
         if (! $profil['email_verified']) {
-            throw ValidationException::withMessages(['credential' => ['Email akun Google ini belum terverifikasi. Pakai akun Google yang emailnya sudah terverifikasi.']]);
+            throw ValidationException::withMessages(['credential' => ['Email akun Google ini belum terverifikasi. Gunakan akun Google yang emailnya sudah terverifikasi.']]);
         }
 
         $user = User::query()->with('guru')->where('email', $profil['email'])->whereIn('role', self::ROLE_STAFF)->first();
@@ -120,7 +120,7 @@ class AuthService
         // Untuk email di luar Gmail dan Google Workspace (klaim `hd`), Google hanya mencatat verifikasi saat akun dibuat;
         // alamatnya bisa sudah berpindah pemilik. Login berikutnya aman karena dicocokkan lewat `sub`.
         if ($user->google_sub === null && ! $profil['dikelola_google']) {
-            throw ValidationException::withMessages(['credential' => ['Akun Google ini memakai email di luar Gmail dan Google Workspace. Minta Kepala Sekolah mendaftarkan alamat Gmail Anda.']]);
+            throw ValidationException::withMessages(['credential' => ['Akun Google ini menggunakan email di luar Gmail dan Google Workspace. Minta Kepala Sekolah mendaftarkan alamat Gmail Anda.']]);
         }
 
         $this->pastikanAktif($user);

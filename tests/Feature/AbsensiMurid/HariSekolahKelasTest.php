@@ -65,7 +65,7 @@ it('membolehkan wali kelas dan Kepala Sekolah mengubah hari sekolah, tidak untuk
     $this->actingAs($this->buRina->user)->putJson("/api/v1/kelas/{$this->kelas->id}/hari-sekolah", ['hari_sekolah' => [1]])
         ->assertForbidden()
         ->assertJsonPath('code', 'FORBIDDEN')
-        ->assertJsonPath('message', 'Hari sekolah dan tanggal libur kelas hanya bisa diubah wali kelas dan Kepala Sekolah.');
+        ->assertJsonPath('message', 'Hari sekolah dan tanggal libur kelas hanya dapat diubah wali kelas dan Kepala Sekolah.');
 
     expect($this->kelas->fresh()?->hari_sekolah)->toBe([1, 2, 3, 4, 5])
         ->and($this->kelasB1->fresh()?->hari_sekolah)->toBe([1, 2, 3, 4]);
@@ -114,8 +114,8 @@ it('menolak libur di luar tahun ajaran, bertumpuk dengan libur lain, atau selesa
         ->and(LiburKelas::query()->count())->toBe(1);
 })->with([
     'melewati akhir tahun ajaran' => [['tanggal_mulai' => '2027-06-24', 'tanggal_selesai' => '2027-06-30'], 'Tanggal libur harus di dalam tahun ajaran 2026/2027 (13 Juli 2026 sampai 25 Juni 2027).'],
-    'menutupi awal libur lain' => [['tanggal_mulai' => '2026-12-18', 'tanggal_selesai' => '2026-12-21'], 'Tanggal itu bertumpuk dengan libur "Libur semester ganjil" (21 Desember 2026 sampai 1 Januari 2027). Hapus libur itu dulu kalau ingin mengubahnya.'],
-    'di dalam libur lain' => [['tanggal_mulai' => '2026-12-25'], 'Tanggal itu bertumpuk dengan libur "Libur semester ganjil" (21 Desember 2026 sampai 1 Januari 2027). Hapus libur itu dulu kalau ingin mengubahnya.'],
+    'menutupi awal libur lain' => [['tanggal_mulai' => '2026-12-18', 'tanggal_selesai' => '2026-12-21'], 'Tanggal itu bertumpuk dengan libur "Libur semester ganjil" (21 Desember 2026 sampai 1 Januari 2027). Hapus libur itu terlebih dahulu jika ingin mengubahnya.'],
+    'di dalam libur lain' => [['tanggal_mulai' => '2026-12-25'], 'Tanggal itu bertumpuk dengan libur "Libur semester ganjil" (21 Desember 2026 sampai 1 Januari 2027). Hapus libur itu terlebih dahulu jika ingin mengubahnya.'],
     'selesai sebelum mulai' => [['tanggal_mulai' => '2026-11-10', 'tanggal_selesai' => '2026-11-09'], 'Tanggal selesai tidak boleh sebelum tanggal mulai.'],
 ]);
 

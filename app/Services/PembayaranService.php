@@ -107,7 +107,7 @@ class PembayaranService
             $pembayaran = Pembayaran::query()->lockForUpdate()->findOrFail($pembayaran->id);
 
             if ($pembayaran->status !== StatusPembayaran::Diterima) {
-                throw new BusinessRuleException("Pembayaran {$pembayaran->kode} berstatus {$pembayaran->status->label()}. Hanya pembayaran yang diterima yang bisa dibatalkan.");
+                throw new BusinessRuleException("Pembayaran {$pembayaran->kode} berstatus {$pembayaran->status->label()}. Hanya pembayaran yang diterima yang dapat dibatalkan.");
             }
 
             $pembayaran->update([

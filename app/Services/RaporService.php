@@ -219,7 +219,7 @@ class RaporService
             $rapor = Rapor::query()->lockForUpdate()->findOrFail($rapor->id);
 
             if ($rapor->status !== StatusRapor::Terbit) {
-                throw new BusinessRuleException("Rapor berstatus {$rapor->status->label()} tidak bisa ditarik. Hanya rapor yang sudah terbit yang bisa ditarik.");
+                throw new BusinessRuleException("Rapor berstatus {$rapor->status->label()} tidak dapat ditarik. Hanya rapor yang sudah terbit yang dapat ditarik.");
             }
 
             $rapor->update(['status' => StatusRapor::Revisi, 'catatan_revisi' => $catatan, 'terbit_at' => null, 'disetujui_oleh' => null]);
@@ -253,9 +253,9 @@ class RaporService
             return true;
         }
 
-        throw new BusinessRuleException("Rapor berstatus {$rapor->status->label()} tidak bisa diubah. ".($pembuat
-            ? 'Rapor hanya bisa diisi saat berstatus draft atau revisi.'
-            : 'Kepala Sekolah hanya bisa memperbaiki rapor yang sedang diajukan.'));
+        throw new BusinessRuleException("Rapor berstatus {$rapor->status->label()} tidak dapat diubah. ".($pembuat
+            ? 'Rapor hanya dapat diisi saat berstatus draft atau revisi.'
+            : 'Kepala Sekolah hanya dapat memperbaiki rapor yang sedang diajukan.'));
     }
 
     /**
@@ -268,7 +268,7 @@ class RaporService
             ->diampuOleh($pembuat)
             ->first();
 
-        return $kelas ?? throw new BusinessRuleException("{$murid->nama_lengkap} belum punya kelas aktif di tahun ajaran ini, jadi rapornya belum bisa dibuat.");
+        return $kelas ?? throw new BusinessRuleException("{$murid->nama_lengkap} belum memiliki kelas aktif di tahun ajaran ini sehingga rapornya belum dapat dibuat.");
     }
 
     /**
@@ -279,7 +279,7 @@ class RaporService
         $rapor = Rapor::query()->lockForUpdate()->findOrFail($rapor->id);
 
         if (! in_array($rapor->status, [StatusRapor::Draft, StatusRapor::Revisi], true)) {
-            throw new BusinessRuleException("Rapor berstatus {$rapor->status->label()} tidak bisa diubah. Rapor hanya bisa diisi saat berstatus draft atau revisi.");
+            throw new BusinessRuleException("Rapor berstatus {$rapor->status->label()} tidak dapat diubah. Rapor hanya dapat diisi saat berstatus draft atau revisi.");
         }
 
         return $rapor;
@@ -293,7 +293,7 @@ class RaporService
         $rapor = Rapor::query()->lockForUpdate()->findOrFail($rapor->id);
 
         if ($rapor->status !== StatusRapor::Diajukan) {
-            throw new BusinessRuleException("Rapor berstatus {$rapor->status->label()} tidak bisa {$aksi}. Hanya rapor yang sudah diajukan guru yang bisa direview.");
+            throw new BusinessRuleException("Rapor berstatus {$rapor->status->label()} tidak dapat {$aksi}. Hanya rapor yang sudah diajukan guru yang dapat direview.");
         }
 
         return $rapor;

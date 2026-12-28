@@ -117,7 +117,7 @@ it('memvalidasi sasaran dan jatuh tempo tagihan sekali', function (array $data, 
 })->with([
     'tanpa murid maupun kelas' => [[], 'murid_ids'],
     'murid dan kelas sekaligus' => [['murid_ids' => [1], 'kelas_id' => 1], 'murid_ids'],
-    'jatuh tempo sudah lewat' => [['kelas_id' => 1, 'jatuh_tempo' => '2026-10-01'], 'jatuh_tempo'],
+    'jatuh tempo sudah melalui' => [['kelas_id' => 1, 'jatuh_tempo' => '2026-10-01'], 'jatuh_tempo'],
 ]);
 
 it('tidak mengizinkan guru tanpa izin keuangan membuat tagihan', function () {
@@ -194,7 +194,7 @@ it('menolak mengaktifkan tagihan kalau sudah ada tagihan aktif lain untuk murid,
     $this->actingAs($this->kepsek)->postJson("/api/v1/tagihan/{$dibatalkan->id}/aktifkan")
         ->assertStatus(422)
         ->assertJsonPath('code', 'BUSINESS_RULE')
-        ->assertJsonPath('message', "Murid ini sudah punya tagihan Seragam lain yang aktif ({$pengganti->kode}). Batalkan tagihan itu dulu kalau tagihan ini yang ingin dipakai.");
+        ->assertJsonPath('message', "Murid ini sudah memiliki tagihan Seragam lain yang aktif ({$pengganti->kode}). Batalkan tagihan itu terlebih dahulu jika tagihan ini yang ingin digunakan.");
     $this->postJson("/api/v1/tagihan/{$milikBima->id}/aktifkan")->assertOk();
 
     expect($dibatalkan->fresh()?->status)->toBe(StatusTagihan::Dibatalkan);

@@ -80,11 +80,11 @@ it('menolak absen yang melanggar aturan tanpa menyimpan data atau foto', functio
 })->with([
     'di luar radius' => [fn () => null, ['latitude' => LATITUDE_SEKOLAH + 0.002], 'Anda berada 223 m dari sekolah, di luar radius absen 100 m. Absen dari area sekolah.'],
     'akurasi jelek' => [fn () => null, ['akurasi' => 150.4], 'Akurasi lokasi 151 m, melebihi batas 100 m. Nyalakan GPS, pindah ke tempat terbuka, lalu coba lagi.'],
-    'sebelum jam buka' => [fn () => Carbon::setTestNow('2026-10-01 06:29:59'), [], 'Absen masuk hanya bisa pukul 06:30–09:00. Sekarang pukul 06:29.'],
-    'setelah jam tutup' => [fn () => Carbon::setTestNow('2026-10-01 09:01:00'), [], 'Absen masuk hanya bisa pukul 06:30–09:00. Sekarang pukul 09:01.'],
-    'tanggal libur' => [fn () => aturAbsensi(['tanggal_libur' => ['2026-10-01']]), [], 'Hari ini libur sekolah, jadi tidak ada absensi.'],
-    'bukan hari kerja' => [fn () => Carbon::setTestNow('2026-10-04 06:50:00'), [], 'Hari Minggu bukan hari kerja, jadi tidak ada absensi.'],
-    'pulang tanpa masuk' => [fn () => Carbon::setTestNow('2026-10-01 12:00:00'), ['jenis' => 'pulang'], 'Absen pulang hanya bisa setelah absen masuk, dan hari ini Anda belum absen masuk.'],
+    'sebelum jam buka' => [fn () => Carbon::setTestNow('2026-10-01 06:29:59'), [], 'Absen masuk hanya dapat dilakukan pukul 06:30–09:00. Sekarang pukul 06:29.'],
+    'setelah jam tutup' => [fn () => Carbon::setTestNow('2026-10-01 09:01:00'), [], 'Absen masuk hanya dapat dilakukan pukul 06:30–09:00. Sekarang pukul 09:01.'],
+    'tanggal libur' => [fn () => aturAbsensi(['tanggal_libur' => ['2026-10-01']]), [], 'Hari ini libur sekolah sehingga tidak ada absensi.'],
+    'bukan hari kerja' => [fn () => Carbon::setTestNow('2026-10-04 06:50:00'), [], 'Hari Minggu bukan hari kerja sehingga tidak ada absensi.'],
+    'pulang tanpa masuk' => [fn () => Carbon::setTestNow('2026-10-01 12:00:00'), ['jenis' => 'pulang'], 'Absen pulang hanya dapat dilakukan setelah absen masuk, dan hari ini Anda belum absen masuk.'],
     'sebelum tanggal mulai absensi' => [fn () => aturAbsensi(['tanggal_mulai' => '2026-10-05']), [], 'Absensi baru berlaku mulai 5 Oktober 2026.'],
     'lokasi sekolah belum diatur' => [fn () => aturAbsensi(['lokasi' => null]), [], 'Lokasi sekolah belum diatur. Minta Kepala Sekolah mengisi pengaturan absensi.'],
 ]);
@@ -136,7 +136,7 @@ it('menolak absen pulang kalau absen masuk hari itu tercatat tidak hadir', funct
     $this->actingAs($this->guru)->post('/api/v1/absensi', isianAbsen('pulang'))
         ->assertStatus(422)
         ->assertJsonPath('code', 'BUSINESS_RULE')
-        ->assertJsonPath('message', 'Anda tercatat tidak hadir hari ini. Hubungi Kepala Sekolah kalau perlu koreksi.');
+        ->assertJsonPath('message', 'Anda tercatat tidak hadir hari ini. Hubungi Kepala Sekolah jika perlu koreksi.');
 
     expect(Absensi::query()->where('jenis', 'pulang')->count())->toBe(0);
 });

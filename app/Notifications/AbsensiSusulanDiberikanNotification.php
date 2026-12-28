@@ -40,7 +40,7 @@ class AbsensiSusulanDiberikanNotification extends NotifikasiDatabase
 
     protected function pesan(object $notifiable): string
     {
-        return "Anda bisa {$this->jenisAbsen} untuk {$this->tanggal} dengan swafoto, berlaku sampai {$this->berlakuSampai}. Catatan: {$this->catatan}.";
+        return "Anda dapat {$this->jenisAbsen} untuk {$this->tanggal} dengan swafoto, berlaku sampai {$this->berlakuSampai}. Catatan: {$this->catatan}.";
     }
 
     protected function url(object $notifiable): string

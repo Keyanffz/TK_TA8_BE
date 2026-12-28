@@ -48,6 +48,6 @@
     <p>Masuk di: {{ $alamat_website }}</p>
     <p>Password awal wajib diganti saat pertama masuk.</p>
 
-    <p class="kecil">Simpan kartu ini dan jangan dibagikan ke orang lain. Kalau lupa password, minta Kepala Sekolah mengembalikannya ke password awal di kartu ini.</p>
+    <p class="kecil">Simpan kartu ini dan jangan dibagikan ke orang lain. Jika lupa password, minta Kepala Sekolah mengembalikannya ke password awal di kartu ini.</p>
 </body>
 </html>

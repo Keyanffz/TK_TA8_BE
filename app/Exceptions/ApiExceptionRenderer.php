@@ -23,7 +23,7 @@ final class ApiExceptionRenderer
 
     public const PESAN_TIDAK_TERAUTENTIKASI = 'Sesi login tidak ditemukan atau sudah berakhir. Silakan masuk kembali.';
 
-    public const PESAN_TIDAK_BERHAK = 'Anda tidak punya akses untuk tindakan ini.';
+    public const PESAN_TIDAK_BERHAK = 'Anda tidak memiliki akses untuk tindakan ini.';
 
     public const PESAN_DATA_TIDAK_ADA = 'Data tidak ditemukan.';
 

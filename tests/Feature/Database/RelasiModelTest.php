@@ -153,7 +153,7 @@ it('mengurutkan foto kegiatan dan foto galeri berdasarkan kolom urutan', functio
 
 it('menyimpan nilai pengaturan JSON sesuai tipe aslinya', function () {
     $nilai = [
-        'profil.misi' => ['Membiasakan ibadah sejak dini.', 'Belajar lewat bermain.'],
+        'profil.misi' => ['Membiasakan ibadah sejak dini.', 'Belajar melalui bermain.'],
         'keuangan.tanggal_jatuh_tempo' => 10,
         'ppdb.dibuka' => false,
         'ppdb.tahun_ajaran_id' => null,

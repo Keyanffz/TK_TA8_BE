@@ -118,26 +118,26 @@ it('menolak guru menyasar kelas atau murid di luar kelasnya, dan target selain k
         'judul' => 'Kunjungan perpustakaan', 'isi' => '<p>Isi</p>', 'target' => 'kelas', 'kelas_ids' => [$this->kelasA2->id], 'publish' => true,
     ])
         ->assertStatus(422)
-        ->assertJsonPath('errors', ['kelas_ids.0' => ['Anda hanya bisa memilih kelas yang Anda ampu.']]);
+        ->assertJsonPath('errors', ['kelas_ids.0' => ['Anda hanya dapat memilih kelas yang Anda ampu.']]);
 
     $this->actingAs($this->buAini->user)->postJson('/api/v1/pengumuman', [
         'judul' => 'Pengingat', 'isi' => '<p>Isi</p>', 'target' => 'murid', 'murid_ids' => [$this->bima->id], 'publish' => true,
     ])
         ->assertStatus(422)
-        ->assertJsonPath('errors', ['murid_ids.0' => ['Anda hanya bisa memilih murid di kelas yang Anda ampu.']]);
+        ->assertJsonPath('errors', ['murid_ids.0' => ['Anda hanya dapat memilih murid di kelas yang Anda ampu.']]);
 
     $this->actingAs($this->buAini->user)->postJson('/api/v1/pengumuman', [
         'judul' => 'Libur', 'isi' => '<p>Isi</p>', 'target' => 'semua', 'publish' => true,
     ])
         ->assertStatus(422)
-        ->assertJsonPath('errors.target.0', 'Guru hanya bisa membuat pengumuman untuk kelas yang diampu atau murid di kelasnya.');
+        ->assertJsonPath('errors.target.0', 'Guru hanya dapat membuat pengumuman untuk kelas yang diampu atau murid di kelasnya.');
 
     expect(Pengumuman::query()->count())->toBe(0);
 });
 
 it('memberi tahu wali murid yang disasar dan guru kelasnya untuk target murid', function () {
     $this->actingAs($this->kepsek)->postJson('/api/v1/pengumuman', [
-        'judul' => 'Pengingat pembayaran SPP September', 'isi' => '<p>SPP September sudah lewat jatuh tempo.</p>',
+        'judul' => 'Pengingat pembayaran SPP September', 'isi' => '<p>SPP September sudah melewati jatuh tempo.</p>',
         'target' => 'murid', 'murid_ids' => [$this->bima->id], 'publish' => true,
     ])->assertCreated();
 
@@ -163,7 +163,7 @@ it('menolak is_publik untuk target selain semua', function () {
         'judul' => 'Rapat guru', 'isi' => '<p>Rapat.</p>', 'target' => 'guru', 'is_publik' => true, 'publish' => false,
     ])
         ->assertStatus(422)
-        ->assertJsonPath('errors.is_publik.0', 'Hanya pengumuman untuk semua yang bisa ditampilkan di website.');
+        ->assertJsonPath('errors.is_publik.0', 'Hanya pengumuman untuk semua yang dapat ditampilkan di website.');
 });
 
 it('menyimpan draft tanpa notifikasi, lalu memberi tahu sekali saat diterbitkan', function () {

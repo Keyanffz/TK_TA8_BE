@@ -123,7 +123,7 @@ class AbsensiService
         $this->pastikanBukanAbsensiSendiri($absensi->user_id, $pelaku);
 
         if ($absensi->jenis !== JenisAbsensi::Masuk) {
-            throw new BusinessRuleException('Hanya status absen masuk yang bisa dikoreksi. Absen pulang tidak punya status.');
+            throw new BusinessRuleException('Hanya status absen masuk yang dapat dikoreksi. Absen pulang tidak memiliki status.');
         }
 
         $lampiranLama = null;
@@ -372,7 +372,7 @@ class AbsensiService
             ->whereDate('tanggal', $tanggal)->lockForUpdate()->first();
 
         if ($masuk?->status?->perluAbsenPulang() !== true) {
-            throw new BusinessRuleException('Absen masuk di tanggal ini baru saja dikoreksi, jadi absen pulangnya tidak disimpan. Muat ulang halaman untuk melihat statusnya.');
+            throw new BusinessRuleException('Absen masuk di tanggal ini baru saja dikoreksi sehingga absen pulangnya tidak disimpan. Muat ulang halaman untuk melihat statusnya.');
         }
     }
 
@@ -386,13 +386,13 @@ class AbsensiService
         $absenMasuk = "Absen masuk {$peserta->name} tanggal {$tanggal->translatedFormat('j F Y')}";
 
         if ($jenis === JenisAbsensi::Pulang && $masuk === null) {
-            throw new BusinessRuleException("{$absenMasuk} belum tercatat. Catat absen masuknya dulu sebelum absen pulang.");
+            throw new BusinessRuleException("{$absenMasuk} belum tercatat. Catat absen masuknya terlebih dahulu sebelum absen pulang.");
         }
         if ($jenis === JenisAbsensi::Pulang && $masuk->status?->berhalangan()) {
-            throw new BusinessRuleException("{$absenMasuk} tercatat ".Str::lower($masuk->namaAbsen()).', jadi tidak ada absen pulang.');
+            throw new BusinessRuleException("{$absenMasuk} tercatat ".Str::lower($masuk->namaAbsen()).' sehingga tidak ada absen pulang.');
         }
         if ($jenis === JenisAbsensi::Pulang && $masuk->status === StatusAbsensi::TidakHadir) {
-            throw new BusinessRuleException("{$absenMasuk} tercatat tidak hadir. Koreksi absen masuknya menjadi hadir atau terlambat dulu sebelum absen pulang.");
+            throw new BusinessRuleException("{$absenMasuk} tercatat tidak hadir. Koreksi absen masuknya menjadi hadir atau terlambat terlebih dahulu sebelum absen pulang.");
         }
         if ($tercatat->has($jenis->value)) {
             throw new BusinessRuleException($sudahAda);
@@ -408,7 +408,7 @@ class AbsensiService
     private function pastikanBukanAbsensiSendiri(int $pesertaId, User $pelaku): void
     {
         if ($pesertaId === $pelaku->id && $pelaku->role !== Role::SuperAdmin) {
-            throw new BusinessRuleException('Absensi Anda sendiri hanya bisa dikoreksi atau dicatat Kepala Sekolah.');
+            throw new BusinessRuleException('Absensi Anda sendiri hanya dapat dikoreksi atau dicatat Kepala Sekolah.');
         }
     }
 
@@ -447,7 +447,7 @@ class AbsensiService
         $teks = $tanggal->translatedFormat('j F Y');
 
         if ($tanggal->toDateString() > today()->toDateString()) {
-            throw new BusinessRuleException("Tanggal {$teks} belum tiba. Absensi hanya bisa dicatat untuk hari ini atau sebelumnya.");
+            throw new BusinessRuleException("Tanggal {$teks} belum tiba. Absensi hanya dapat dicatat untuk hari ini atau sebelumnya.");
         }
         if (! $aturan->sudahMulai($tanggal)) {
             $mulai = Carbon::parse((string) $aturan->tanggalMulai)->translatedFormat('j F Y');
@@ -455,10 +455,10 @@ class AbsensiService
             throw new BusinessRuleException("Absensi baru berlaku mulai {$mulai}.");
         }
         if (! $aturan->hariKerja($tanggal)) {
-            throw new BusinessRuleException("{$tanggal->translatedFormat('l, j F Y')} bukan hari kerja, jadi tidak ada absensi.");
+            throw new BusinessRuleException("{$tanggal->translatedFormat('l, j F Y')} bukan hari kerja sehingga tidak ada absensi.");
         }
         if ($aturan->tanggalLibur($tanggal)) {
-            throw new BusinessRuleException("{$teks} termasuk tanggal libur, jadi tidak ada absensi.");
+            throw new BusinessRuleException("{$teks} termasuk tanggal libur sehingga tidak ada absensi.");
         }
     }
 
@@ -475,14 +475,14 @@ class AbsensiService
             throw new BusinessRuleException("Absensi baru berlaku mulai {$mulai}.");
         }
         if (! $aturan->hariKerja($sekarang)) {
-            throw new BusinessRuleException("Hari {$sekarang->translatedFormat('l')} bukan hari kerja, jadi tidak ada absensi.");
+            throw new BusinessRuleException("Hari {$sekarang->translatedFormat('l')} bukan hari kerja sehingga tidak ada absensi.");
         }
         if ($aturan->tanggalLibur($sekarang)) {
-            throw new BusinessRuleException('Hari ini libur sekolah, jadi tidak ada absensi.');
+            throw new BusinessRuleException('Hari ini libur sekolah sehingga tidak ada absensi.');
         }
         if ($jenis === JenisAbsensi::Pulang && $aturan->belumBuka($jenis, $sekarang)) {
             if ($keterangan === null) {
-                throw new BusinessRuleException("Absen pulang baru bisa mulai pukul {$aturan->jamPulang($sekarang)['buka']}. Kalau perlu pulang lebih awal, tulis alasannya di keterangan.");
+                throw new BusinessRuleException("Absen pulang baru dapat dilakukan mulai pukul {$aturan->jamPulang($sekarang)['buka']}. Jika perlu pulang lebih awal, tulis alasannya di keterangan.");
             }
 
             return true;
@@ -490,7 +490,7 @@ class AbsensiService
         if (! $aturan->jendelaTerbuka($jenis, $sekarang)) {
             $jendela = $aturan->jendela($jenis, $sekarang);
 
-            throw new BusinessRuleException("Absen {$jenis->value} hanya bisa pukul {$jendela['buka']}–{$jendela['tutup']}. Sekarang pukul {$sekarang->format('H:i')}.");
+            throw new BusinessRuleException("Absen {$jenis->value} hanya dapat dilakukan pukul {$jendela['buka']}–{$jendela['tutup']}. Sekarang pukul {$sekarang->format('H:i')}.");
         }
 
         return false;
@@ -534,13 +534,13 @@ class AbsensiService
         $masuk = $hariIni->get(JenisAbsensi::Masuk->value);
 
         if ($jenis === JenisAbsensi::Pulang && $masuk?->status?->berhalangan()) {
-            throw new BusinessRuleException('Hari ini Anda tercatat '.Str::lower($masuk->namaAbsen()).', jadi tidak perlu absen pulang.');
+            throw new BusinessRuleException('Hari ini Anda tercatat '.Str::lower($masuk->namaAbsen()).' sehingga tidak perlu absen pulang.');
         }
         if ($jenis === JenisAbsensi::Pulang && $masuk?->status === StatusAbsensi::TidakHadir) {
-            throw new BusinessRuleException('Anda tercatat tidak hadir hari ini. Hubungi Kepala Sekolah kalau perlu koreksi.');
+            throw new BusinessRuleException('Anda tercatat tidak hadir hari ini. Hubungi Kepala Sekolah jika perlu koreksi.');
         }
         if ($jenis === JenisAbsensi::Pulang && $masuk?->status?->perluAbsenPulang() !== true) {
-            throw new BusinessRuleException('Absen pulang hanya bisa setelah absen masuk, dan hari ini Anda belum absen masuk.');
+            throw new BusinessRuleException('Absen pulang hanya dapat dilakukan setelah absen masuk, dan hari ini Anda belum absen masuk.');
         }
 
         $sudahAda = $hariIni->get($jenis->value);

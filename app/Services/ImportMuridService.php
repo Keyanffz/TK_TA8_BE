@@ -123,7 +123,7 @@ class ImportMuridService
                 DB::transaction(fn () => $this->simpanBaris($valid));
             }
         } catch (UniqueConstraintViolationException) {
-            throw new BusinessRuleException('Ada NISN atau NIK yang baru saja dipakai data lain saat import berjalan, jadi tidak ada murid yang disimpan. Unggah ulang file untuk memeriksa datanya lagi.');
+            throw new BusinessRuleException('Ada NISN atau NIK yang baru saja digunakan data lain saat import berjalan sehingga tidak ada murid yang disimpan. Unggah ulang file untuk memeriksa datanya lagi.');
         }
 
         if ($valid !== []) {
@@ -150,13 +150,13 @@ class ImportMuridService
     {
         $jenis = Str::lower($file->getClientOriginalExtension()) === 'csv' ? JenisFile::CSV : JenisFile::XLSX;
 
-        $sel = LembarImport::baca($file, $jenis, 'File tidak bisa dibaca. Pastikan file berformat .xlsx atau .csv, misalnya hasil isian template.');
+        $sel = LembarImport::baca($file, $jenis, 'File tidak dapat dibaca. Pastikan file berformat .xlsx atau .csv, misalnya hasil isian template.');
         $indeksJudul = $this->cariJudul($sel);
         $peta = $this->petaKolom($sel[$indeksJudul] ?? [], $sel[$indeksJudul + 1] ?? []);
         $kurang = array_diff(KolomImportMurid::WAJIB, array_keys($peta));
 
         if ($kurang !== []) {
-            throw ValidationException::withMessages(['file' => 'Kolom wajib tidak ada di file: '.implode(', ', $kurang).'. Pakai template dari tombol Unduh Template, atau lengkapi judul kolom Excel Anda.']);
+            throw ValidationException::withMessages(['file' => 'Kolom wajib tidak ada di file: '.implode(', ', $kurang).'. Gunakan template dari tombol Unduh Template, atau lengkapi judul kolom Excel Anda.']);
         }
 
         $baris = [];
@@ -472,7 +472,7 @@ class ImportMuridService
     {
         return match (true) {
             $nik === null => [],
-            isset($nikTerdaftar[$nik]) => ["NIK {$nik} sudah dipakai {$nikTerdaftar[$nik]}."],
+            isset($nikTerdaftar[$nik]) => ["NIK {$nik} sudah digunakan {$nikTerdaftar[$nik]}."],
             $barisSebelumnya !== null => ["NIK {$nik} sama dengan baris {$barisSebelumnya}."],
             default => [],
         };
@@ -489,10 +489,10 @@ class ImportMuridService
         $nisn = $data['nisn'];
 
         return match (true) {
-            $nisn !== null && isset($nisnTerdaftar[$nisn]) => ["NISN {$nisn} sudah dipakai {$nisnTerdaftar[$nisn]}."],
+            $nisn !== null && isset($nisnTerdaftar[$nisn]) => ["NISN {$nisn} sudah digunakan {$nisnTerdaftar[$nisn]}."],
             $nisn !== null && $barisSebelumnya !== null => ["NISN {$nisn} sama dengan baris {$barisSebelumnya}."],
             $nisn === null && isset($namaTerdaftar[$this->kunciNama($data['nama_lengkap'], $data['tanggal_lahir'])]) => [
-                "Murid bernama {$data['nama_lengkap']} dengan tanggal lahir yang sama sudah terdaftar. Isi NISN kalau ini murid yang berbeda.",
+                "Murid bernama {$data['nama_lengkap']} dengan tanggal lahir yang sama sudah terdaftar. Isi NISN jika ini murid yang berbeda.",
             ],
             $nisn === null && $barisSebelumnya !== null => ["Nama lengkap dan tanggal lahir sama dengan baris {$barisSebelumnya}."],
             default => [],

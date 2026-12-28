@@ -83,7 +83,7 @@ class KegiatanKelasService
         $sisa = self::MAKSIMAL_FOTO_PER_KEGIATAN - $kegiatan->foto()->count();
 
         if ($tambahan > $sisa) {
-            throw new BusinessRuleException('Satu kegiatan paling banyak berisi '.self::MAKSIMAL_FOTO_PER_KEGIATAN." foto. Kegiatan ini masih bisa ditambah {$sisa} foto.");
+            throw new BusinessRuleException('Satu kegiatan paling banyak berisi '.self::MAKSIMAL_FOTO_PER_KEGIATAN." foto. Kegiatan ini masih dapat ditambah {$sisa} foto.");
         }
     }
 

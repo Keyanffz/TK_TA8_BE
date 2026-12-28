@@ -64,7 +64,7 @@ it('menolak semester yang belum punya rapor terbit', function () {
     $this->actingAs($this->buAini->user)->getJson("/api/v1/kelas/{$this->kelas->id}/rapor/pdf?semester=2")
         ->assertStatus(422)
         ->assertJsonPath('code', 'BUSINESS_RULE')
-        ->assertJsonPath('message', 'Belum ada rapor terbit di TK A1 semester 2. Terbitkan rapor dulu, lalu unduh lagi.');
+        ->assertJsonPath('message', 'Belum ada rapor terbit di TK A1 semester 2. Terbitkan rapor terlebih dahulu, lalu unduh lagi.');
 });
 
 it('menolak guru kelas lain walau berizin data murid, wali murid, dan semester yang salah', function () {

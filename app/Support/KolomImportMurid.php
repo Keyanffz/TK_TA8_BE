@@ -98,7 +98,7 @@ final class KolomImportMurid
             'nama_lengkap' => 'Nama lengkap murid.',
             'nama_panggilan' => 'Nama panggilan, ditulis di kartu akun wali. Kosong diisi kata pertama nama lengkap.',
             'nisn' => '10 digit. Baris dengan NISN yang sudah terdaftar dilewati dan dilaporkan.',
-            'nik' => '16 digit, lihat Kartu Keluarga. Kolom sudah berformat teks supaya digit terakhir tidak berubah.',
+            'nik' => '16 digit, lihat Kartu Keluarga. Kolom sudah berformat teks agar digit terakhir tidak berubah.',
             'jenis_kelamin' => 'L atau P, atau pilih dari daftar.',
             'tempat_lahir' => 'Kota tempat lahir.',
             'tanggal_lahir' => 'YYYY-MM-DD, misalnya 2021-05-14 (DD/MM/YYYY dan 14 Mei 2021 juga diterima).',
@@ -110,13 +110,13 @@ final class KolomImportMurid
             'provinsi' => 'Provinsi.',
             'kewarganegaraan' => 'WNI atau WNA.',
             'anak_ke' => 'Angka 1 sampai 20.',
-            'jumlah_saudara_kandung' => 'Angka, 0 kalau tidak ada.',
-            'jumlah_saudara_tiri' => 'Angka, 0 kalau tidak ada.',
-            'jumlah_saudara_angkat' => 'Angka, 0 kalau tidak ada.',
+            'jumlah_saudara_kandung' => 'Angka, 0 jika tidak ada.',
+            'jumlah_saudara_tiri' => 'Angka, 0 jika tidak ada.',
+            'jumlah_saudara_angkat' => 'Angka, 0 jika tidak ada.',
             'status_yatim_piatu' => 'Pilih dari daftar. Ayah yang sudah meninggal (yatim) atau ibu yang sudah meninggal (piatu) cukup diisi namanya.',
-            'asal_sekolah' => 'Kosongkan kalau belum pernah sekolah.',
+            'asal_sekolah' => 'Kosongkan jika belum pernah sekolah.',
             'bahasa_sehari_hari' => 'Bahasa di rumah, misalnya Jawa.',
-            'jarak_rumah_km' => 'Kilometer, desimal memakai titik, misalnya 1.5.',
+            'jarak_rumah_km' => 'Kilometer, desimal menggunakan titik, misalnya 1.5.',
             'golongan_darah' => 'Pilih dari daftar.',
             'riwayat_penyakit' => 'Penyakit yang pernah diderita.',
             'tinggi_badan' => 'Sentimeter saat masuk, misalnya 105.',
@@ -125,7 +125,7 @@ final class KolomImportMurid
             'imunisasi_lainnya' => 'Imunisasi lain di luar daftar.',
             'ciri_khusus' => 'Ciri-ciri khusus anak.',
             'catatan_khusus' => 'Catatan untuk guru, misalnya alergi makanan atau kebutuhan khusus.',
-            'kontak_utama' => 'Ayah, Ibu, atau Wali. Nama dan nomor HP orang ini dipakai akun wali murid saat NIS diisi, jadi nomor HP-nya wajib ada.',
+            'kontak_utama' => 'Ayah, Ibu, atau Wali. Nama dan nomor HP orang ini digunakan akun wali murid saat NIS diisi sehingga nomor HP-nya wajib ada.',
             'tanggal_masuk' => 'YYYY-MM-DD. Kosong diisi tanggal masuk bawaan yang diisi saat mengunggah.',
             'status' => 'aktif, lulus, pindah, atau keluar; kosong berarti aktif. Murid lulus, pindah, dan keluar tidak dibuatkan akun wali dan tidak ditagih.',
             'tanggal_status' => 'Tanggal lulus, pindah, atau keluar (YYYY-MM-DD); kosong untuk murid aktif. Kosong untuk murid lulus berarti akhir tahun ajaran di tahun lulus.',
@@ -270,8 +270,8 @@ final class KolomImportMurid
     {
         $petunjuk = $peran === 'wali'
             ? [
-                'wali_hubungan' => 'Isi bagian wali hanya untuk anak yang tinggal dengan selain ayah/ibu. Kalau diisi, hubungan, nama, dan nomor HP wali wajib.',
-                'wali_hubungan_lainnya' => 'Hubungan wali kalau memilih Lainnya.',
+                'wali_hubungan' => 'Isi bagian wali hanya untuk anak yang tinggal dengan selain ayah/ibu. Jika diisi, hubungan, nama, dan nomor HP wali wajib.',
+                'wali_hubungan_lainnya' => 'Hubungan wali jika memilih Lainnya.',
             ]
             : ["{$peran}_status" => 'Kandung, Tiri, atau Angkat.'];
 
@@ -284,9 +284,9 @@ final class KolomImportMurid
             "{$peran}_kewarganegaraan" => 'WNI atau WNA.',
             "{$peran}_pendidikan_terakhir" => 'Pilih dari daftar.',
             "{$peran}_pekerjaan" => 'Pilih dari daftar, atau tulis bebas: pekerjaan di luar daftar disimpan sebagai Lainnya.',
-            "{$peran}_pekerjaan_lainnya" => 'Pekerjaan kalau memilih Lainnya.',
+            "{$peran}_pekerjaan_lainnya" => 'Pekerjaan jika memilih Lainnya.',
             "{$peran}_penghasilan" => 'Pilih dari daftar.',
-            "{$peran}_alamat_rumah" => 'Tulis "sama" kalau sama dengan alamat anak.',
+            "{$peran}_alamat_rumah" => 'Tulis "sama" jika sama dengan alamat anak.',
             "{$peran}_alamat_kantor" => 'Alamat tempat kerja.',
             "{$peran}_no_hp" => 'Diawali 08, misalnya 081234567890. Kolom sudah berformat teks.',
         ];

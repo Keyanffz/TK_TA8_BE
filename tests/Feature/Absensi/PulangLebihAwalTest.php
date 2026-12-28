@@ -36,7 +36,7 @@ it('menolak pulang sebelum jam pulang buka tanpa keterangan', function () {
     $this->actingAs($this->guru)->post('/api/v1/absensi', isianAbsen('pulang'))
         ->assertStatus(422)
         ->assertJsonPath('code', 'BUSINESS_RULE')
-        ->assertJsonPath('message', 'Absen pulang baru bisa mulai pukul 11:00. Kalau perlu pulang lebih awal, tulis alasannya di keterangan.');
+        ->assertJsonPath('message', 'Absen pulang baru dapat dilakukan mulai pukul 11:00. Jika perlu pulang lebih awal, tulis alasannya di keterangan.');
 
     expect(Absensi::query()->where('jenis', 'pulang')->count())->toBe(0)
         ->and(Storage::disk('local')->allFiles())->toBe([]);
@@ -52,14 +52,14 @@ it('menolak pulang lebih awal yang melanggar aturan absen pulang', function (Clo
 
     expect(Absensi::query()->where('jenis', 'pulang')->where('pulang_awal', true)->count())->toBe(0);
 })->with([
-    'belum absen masuk' => [fn ($test) => $test->masuk->delete(), [], 'Absen pulang hanya bisa setelah absen masuk, dan hari ini Anda belum absen masuk.'],
-    'absen masuk tidak hadir' => [fn ($test) => $test->masuk->update(['status' => StatusAbsensi::TidakHadir, 'waktu' => null]), [], 'Anda tercatat tidak hadir hari ini. Hubungi Kepala Sekolah kalau perlu koreksi.'],
-    'sedang izin' => [fn ($test) => $test->masuk->update(['status' => StatusAbsensi::Izin]), [], 'Hari ini Anda tercatat izin, jadi tidak perlu absen pulang.'],
+    'belum absen masuk' => [fn ($test) => $test->masuk->delete(), [], 'Absen pulang hanya dapat dilakukan setelah absen masuk, dan hari ini Anda belum absen masuk.'],
+    'absen masuk tidak hadir' => [fn ($test) => $test->masuk->update(['status' => StatusAbsensi::TidakHadir, 'waktu' => null]), [], 'Anda tercatat tidak hadir hari ini. Hubungi Kepala Sekolah jika perlu koreksi.'],
+    'sedang izin' => [fn ($test) => $test->masuk->update(['status' => StatusAbsensi::Izin]), [], 'Hari ini Anda tercatat izin sehingga tidak perlu absen pulang.'],
     'sudah absen pulang' => [fn ($test) => Absensi::factory()->for($test->guru)->pulang()->create(['tanggal' => '2026-10-01', 'waktu' => '2026-10-01 09:30:00']), [], 'Anda sudah absen pulang hari ini pukul 09:30.'],
     'di luar radius' => [fn () => null, ['latitude' => LATITUDE_SEKOLAH + 0.002], 'Anda berada 223 m dari sekolah, di luar radius absen 100 m. Absen dari area sekolah.'],
     'akurasi jelek' => [fn () => null, ['akurasi' => 150], 'Akurasi lokasi 150 m, melebihi batas 100 m. Nyalakan GPS, pindah ke tempat terbuka, lalu coba lagi.'],
-    'setelah jam pulang tutup' => [fn () => Carbon::setTestNow('2026-10-01 15:01:00'), [], 'Absen pulang hanya bisa pukul 11:00–15:00. Sekarang pukul 15:01.'],
-    'tanggal libur' => [fn () => aturAbsensi(['tanggal_libur' => ['2026-10-01']]), [], 'Hari ini libur sekolah, jadi tidak ada absensi.'],
+    'setelah jam pulang tutup' => [fn () => Carbon::setTestNow('2026-10-01 15:01:00'), [], 'Absen pulang hanya dapat dilakukan pukul 11:00–15:00. Sekarang pukul 15:01.'],
+    'tanggal libur' => [fn () => aturAbsensi(['tanggal_libur' => ['2026-10-01']]), [], 'Hari ini libur sekolah sehingga tidak ada absensi.'],
 ]);
 
 it('membandingkan jam pulang buka per menit', function (string $jam, bool $pulangAwal) {

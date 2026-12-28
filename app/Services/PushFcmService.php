@@ -100,7 +100,7 @@ class PushFcmService
         $isi = is_readable($lokasi) ? json_decode((string) file_get_contents($lokasi), true) : null;
 
         if (! is_array($isi) || ! isset($isi['project_id'], $isi['client_email'], $isi['private_key'])) {
-            throw new RuntimeException('File akun layanan Firebase di FCM_KREDENSIAL tidak bisa dibaca atau isinya tidak lengkap.');
+            throw new RuntimeException('File akun layanan Firebase di FCM_KREDENSIAL tidak dapat dibaca atau isinya tidak lengkap.');
         }
 
         return ['project_id' => $isi['project_id'], 'client_email' => $isi['client_email'], 'private_key' => $isi['private_key']];

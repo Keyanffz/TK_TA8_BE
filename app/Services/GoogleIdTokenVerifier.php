@@ -29,7 +29,7 @@ class GoogleIdTokenVerifier
 
     private const BATAS_WAKTU_UNDUH_DETIK = 5;
 
-    private const PESAN_GOOGLE_TIDAK_TERJANGKAU = 'Login Google sedang tidak bisa diproses. Coba lagi beberapa saat lagi.';
+    private const PESAN_GOOGLE_TIDAK_TERJANGKAU = 'Login Google sedang tidak dapat diproses. Coba lagi beberapa saat lagi.';
 
     /**
      * @return array{sub: string, email: string, email_verified: bool, dikelola_google: bool}|null null kalau token tidak sah untuk aplikasi ini
@@ -43,7 +43,7 @@ class GoogleIdTokenVerifier
         if (! is_string($clientId) || $clientId === '') {
             throw new LayananTidakTersediaException(
                 'Login Google belum dikonfigurasi. Hubungi Kepala Sekolah.',
-                'GOOGLE_CLIENT_ID belum diisi di .env; ID token Google tidak bisa diverifikasi.',
+                'GOOGLE_CLIENT_ID belum diisi di .env; ID token Google tidak dapat diverifikasi.',
             );
         }
 
@@ -92,7 +92,7 @@ class GoogleIdTokenVerifier
         try {
             $respons = Http::timeout(self::BATAS_WAKTU_UNDUH_DETIK)->get(self::URL_KUNCI_PUBLIK);
         } catch (ConnectionException $e) {
-            throw new LayananTidakTersediaException(self::PESAN_GOOGLE_TIDAK_TERJANGKAU, 'Kunci publik Google tidak bisa diunduh: '.$e->getMessage(), $e);
+            throw new LayananTidakTersediaException(self::PESAN_GOOGLE_TIDAK_TERJANGKAU, 'Kunci publik Google tidak dapat diunduh: '.$e->getMessage(), $e);
         }
 
         $kunci = $respons->json();

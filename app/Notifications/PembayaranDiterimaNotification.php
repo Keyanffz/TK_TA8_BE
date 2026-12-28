@@ -36,6 +36,6 @@ class PembayaranDiterimaNotification extends NotifikasiTagihan
     {
         $keadaan = $this->sisaSetelahBayar === null ? 'Tagihan sudah lunas.' : "Sisa tagihan {$this->sisaSetelahBayar}.";
 
-        return "Pembayaran {$this->labelTagihan} untuk {$this->namaAnak} sebesar {$this->jumlah} sudah diterima. {$keadaan} Kwitansi bisa diunduh dari halaman tagihan.";
+        return "Pembayaran {$this->labelTagihan} untuk {$this->namaAnak} sebesar {$this->jumlah} sudah diterima. {$keadaan} Kwitansi dapat diunduh dari halaman tagihan.";
     }
 }

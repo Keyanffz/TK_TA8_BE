@@ -57,7 +57,7 @@ class AbsenSusulanService
             ->where('user_id', $peserta->id)->whereDate('tanggal', $tanggal->toDateString())->where('jenis', $jenis)
             ->exists();
         if ($sudahDiberi) {
-            throw new BusinessRuleException("{$peserta->name} masih punya akses absen {$jenis->value} susulan untuk tanggal {$tanggal->translatedFormat('j F Y')} yang belum dipakai.");
+            throw new BusinessRuleException("{$peserta->name} masih memiliki akses absen {$jenis->value} susulan untuk tanggal {$tanggal->translatedFormat('j F Y')} yang belum digunakan.");
         }
 
         $akses = DB::transaction(function () use ($peserta, $tanggal, $jenis, $catatan, $pelaku): AksesAbsenSusulan {
@@ -89,7 +89,7 @@ class AbsenSusulanService
             $akses = AksesAbsenSusulan::query()->lockForUpdate()->findOrFail($akses->id);
 
             if ($akses->dipakai_at !== null) {
-                throw new BusinessRuleException('Akses absen susulan ini sudah dipakai, jadi tidak bisa dicabut. Koreksi absensinya di Rekap Absensi.');
+                throw new BusinessRuleException('Akses absen susulan ini sudah digunakan sehingga tidak dapat dicabut. Koreksi absensinya di Rekap Absensi.');
             }
 
             $this->catatLog($akses, $pelaku, 'susulan_dicabut', "Mencabut akses absen {$akses->jenis->value} susulan {$akses->loadMissing('user')->user->name} {$akses->tanggal->toDateString()}");
@@ -156,7 +156,7 @@ class AbsenSusulanService
     private function pastikanBisaDipakai(AksesAbsenSusulan $akses): void
     {
         if ($akses->dipakai_at !== null) {
-            throw new BusinessRuleException("Akses absen susulan ini sudah dipakai pukul {$akses->dipakai_at->format('H:i')}.");
+            throw new BusinessRuleException("Akses absen susulan ini sudah digunakan pukul {$akses->dipakai_at->format('H:i')}.");
         }
         if ($akses->berlaku_sampai->isPast()) {
             throw new BusinessRuleException("Akses absen susulan ini sudah kedaluwarsa sejak {$akses->berlaku_sampai->translatedFormat('j F Y')} pukul {$akses->berlaku_sampai->format('H:i')}. Minta akses baru ke Kepala Sekolah.");
@@ -221,7 +221,7 @@ class AbsenSusulanService
         $absen = "Absen {$jenis->value} {$peserta->name} tanggal {$tanggal->translatedFormat('j F Y')}";
 
         if ($jenis === JenisAbsensi::Pulang && $masuk?->status?->berhalangan()) {
-            throw new BusinessRuleException("{$peserta->name} tercatat ".Str::lower($masuk->namaAbsen())." tanggal {$tanggal->translatedFormat('j F Y')}, jadi tidak ada absen pulang.");
+            throw new BusinessRuleException("{$peserta->name} tercatat ".Str::lower($masuk->namaAbsen())." tanggal {$tanggal->translatedFormat('j F Y')} sehingga tidak ada absen pulang.");
         }
         if ($sudahAda !== null && ! $this->tidakHadirOtomatis($sudahAda)) {
             throw new BusinessRuleException("{$absen} sudah tercatat. Koreksi absensinya di Rekap Absensi.");
@@ -239,7 +239,7 @@ class AbsenSusulanService
         $tanggal = $akses->tanggal->translatedFormat('j F Y');
 
         if ($akses->jenis === JenisAbsensi::Pulang && $masuk?->status?->perluAbsenPulang() !== true) {
-            throw new BusinessRuleException("Absen pulang susulan hanya bisa setelah absen masuk tanggal {$tanggal} tercatat hadir atau terlambat.");
+            throw new BusinessRuleException("Absen pulang susulan hanya dapat dilakukan setelah absen masuk tanggal {$tanggal} tercatat hadir atau terlambat.");
         }
         if ($sudahAda !== null && ! $this->tidakHadirOtomatis($sudahAda)) {
             throw new BusinessRuleException("Absen {$akses->jenis->value} tanggal {$tanggal} sudah tercatat.");

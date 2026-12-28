@@ -107,7 +107,7 @@ it('memeriksa setiap baris di pratinjau tanpa menyimpan apa pun', function () {
         ->and($respons->json('data.baris.0.data.status'))->toBe('aktif')
         ->and($respons->json('data.baris.1.alasan'))->toBe(['Nama lengkap wajib diisi.'])
         ->and($respons->json('data.baris.2.alasan'))->toBe(['Tanggal lahir harus berformat YYYY-MM-DD, misalnya 2021-05-14.'])
-        ->and($respons->json('data.baris.3.alasan'))->toBe(['NISN 0211234599 sudah dipakai Nadia Salsabila.'])
+        ->and($respons->json('data.baris.3.alasan'))->toBe(['NISN 0211234599 sudah digunakan Nadia Salsabila.'])
         ->and($respons->json('data.baris.4.alasan'))->toBe(['NISN 0211234501 sama dengan baris 2.'])
         ->and($respons->json('data.baris.6.alasan'))->toBe(['Tahun lulus wajib diisi untuk murid yang lulus.'])
         ->and($respons->json('data.baris.7.alasan'))->toBe(['Kelas TK Z9 tidak ada di tahun ajaran aktif.'])
@@ -202,7 +202,7 @@ it('menolak baris tanpa NISN yang nama dan tanggal lahirnya sudah terdaftar', fu
 
     $this->actingAs($this->kepsek)->post('/api/v1/murid/import/pratinjau', ['file' => fileXlsx([barisMurid(['nisn' => null])])])
         ->assertOk()
-        ->assertJsonPath('data.baris.0.alasan', ['Murid bernama Raka Aditya Pratama dengan tanggal lahir yang sama sudah terdaftar. Isi NISN kalau ini murid yang berbeda.']);
+        ->assertJsonPath('data.baris.0.alasan', ['Murid bernama Raka Aditya Pratama dengan tanggal lahir yang sama sudah terdaftar. Isi NISN jika ini murid yang berbeda.']);
 });
 
 it('menerima baris yang NISN-nya pernah dipakai murid yang sudah dihapus', function () {
@@ -227,7 +227,7 @@ it('menolak baris yang melebihi sisa kapasitas kelas', function () {
 });
 
 it('membatalkan seluruh import kalau penyimpanan gagal di tengah transaksi', function () {
-    $this->mock(KelasService::class)->shouldReceive('tempatkanMurid')->andThrow(new BusinessRuleException('Kelas TK A1 hanya punya sisa 0 tempat.'));
+    $this->mock(KelasService::class)->shouldReceive('tempatkanMurid')->andThrow(new BusinessRuleException('Kelas TK A1 hanya memiliki sisa 0 tempat.'));
 
     $this->actingAs($this->kepsek)->post('/api/v1/murid/import', ['file' => fileXlsx([
         barisMurid(),
@@ -247,7 +247,7 @@ it('menolak file tanpa kolom wajib, tanpa data, atau lebih dari 500 baris', func
 })->with([
     'kolom wajib hilang' => [
         fn () => fileXlsx([barisMurid()], ['nama_lengkap', 'nama_panggilan', 'jenis_kelamin']),
-        'Kolom wajib tidak ada di file: tempat_lahir, tanggal_lahir, alamat. Pakai template dari tombol Unduh Template, atau lengkapi judul kolom Excel Anda.',
+        'Kolom wajib tidak ada di file: tempat_lahir, tanggal_lahir, alamat. Gunakan template dari tombol Unduh Template, atau lengkapi judul kolom Excel Anda.',
     ],
     'hanya judul kolom' => [fn () => fileXlsx([]), 'File tidak berisi data murid. Isi data di bawah judul kolom.'],
     'lebih dari 500 baris' => [
@@ -313,7 +313,7 @@ it('menolak pilihan di luar daftar, NIK dobel, dan kontak utama tanpa nomor HP d
 
     expect($respons->json('data.baris.*.valid'))->toBe([false, false, true, false, false])
         ->and($respons->json('data.baris.0.alasan'))->toBe(['Status ayah tidak ada di daftar pilihan. Lihat sheet Petunjuk.'])
-        ->and($respons->json('data.baris.1.alasan'))->toBe(['NIK 3374010101210001 sudah dipakai Nadia Salsabila.'])
+        ->and($respons->json('data.baris.1.alasan'))->toBe(['NIK 3374010101210001 sudah digunakan Nadia Salsabila.'])
         ->and($respons->json('data.baris.3.alasan'))->toBe(['NIK 3374010101210002 sama dengan baris 4.'])
         ->and($respons->json('data.baris.4.alasan'))->toBe(['Nomor HP ibu wajib diisi karena ibu dipilih sebagai kontak utama.']);
 });
@@ -545,7 +545,7 @@ it('menolak file yang isinya memuai jauh setelah dibuka', function () {
 
     $this->actingAs($this->kepsek)->post('/api/v1/murid/import/pratinjau', ['file' => new UploadedFile($path, 'memuai.xlsx', null, null, true)])
         ->assertStatus(422)
-        ->assertJsonPath('errors.file.0', 'Isi file terlalu besar untuk diimpor. Hapus sheet dan kolom yang tidak dipakai, atau bagi menjadi beberapa file.');
+        ->assertJsonPath('errors.file.0', 'Isi file terlalu besar untuk diimpor. Hapus sheet dan kolom yang tidak digunakan, atau bagi menjadi beberapa file.');
 });
 
 it('menghitung isi file yang memuai walau ekstensinya bukan xml', function () {

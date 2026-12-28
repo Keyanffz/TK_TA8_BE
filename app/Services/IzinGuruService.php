@@ -23,7 +23,7 @@ class IzinGuruService
     public function atur(Guru $guru, array $izin, User $kepalaSekolah, ?PresetIzin $preset = null): Guru
     {
         if ($guru->milikKepalaSekolah()) {
-            throw new BusinessRuleException('Izin profil Kepala Sekolah tidak bisa diubah karena Kepala Sekolah selalu punya semua izin.');
+            throw new BusinessRuleException('Izin profil Kepala Sekolah tidak dapat diubah karena Kepala Sekolah selalu memiliki semua izin.');
         }
 
         $sebelum = $this->ringkas($guru->izinPerModul());

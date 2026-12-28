@@ -63,7 +63,7 @@ class SimpanPengumumanRequest extends FormRequest
     {
         return [
             'target.enum' => $this->targetTerbatas()
-                ? 'Guru hanya bisa membuat pengumuman untuk kelas yang diampu atau murid di kelasnya.'
+                ? 'Guru hanya dapat membuat pengumuman untuk kelas yang diampu atau murid di kelasnya.'
                 : 'Target pengumuman tidak dikenal.',
             'kelas_ids.required_if' => 'Pilih minimal satu kelas.',
             'murid_ids.required_if' => 'Pilih minimal satu murid.',
@@ -131,7 +131,7 @@ class SimpanPengumumanRequest extends FormRequest
         $user = $this->user();
 
         if ($this->targetTerbatas() && $user instanceof User && ! Kelas::query()->diampuOleh($user)->whereKey($value)->exists()) {
-            $fail('Anda hanya bisa memilih kelas yang Anda ampu.');
+            $fail('Anda hanya dapat memilih kelas yang Anda ampu.');
         }
     }
 
@@ -140,14 +140,14 @@ class SimpanPengumumanRequest extends FormRequest
         $user = $this->user();
 
         if ($this->targetTerbatas() && $user instanceof User && ! Murid::query()->visibleTo($user)->whereKey($value)->exists()) {
-            $fail('Anda hanya bisa memilih murid di kelas yang Anda ampu.');
+            $fail('Anda hanya dapat memilih murid di kelas yang Anda ampu.');
         }
     }
 
     private function publikHanyaUntukSemua(string $attribute, mixed $value, Closure $fail): void
     {
         if ($this->boolean('is_publik') && $this->input('target') !== TargetPengumuman::Semua->value) {
-            $fail('Hanya pengumuman untuk semua yang bisa ditampilkan di website.');
+            $fail('Hanya pengumuman untuk semua yang dapat ditampilkan di website.');
         }
     }
 }

@@ -77,7 +77,7 @@ class HariSekolahKelasService
                 ->whereDate('tanggal_selesai', '>=', $mulai->toDateString())
                 ->first();
             if ($bertumpuk !== null) {
-                throw new BusinessRuleException("Tanggal itu bertumpuk dengan libur \"{$bertumpuk->keterangan}\" ({$this->rentang($bertumpuk->tanggal_mulai, $bertumpuk->tanggal_selesai)}). Hapus libur itu dulu kalau ingin mengubahnya.");
+                throw new BusinessRuleException("Tanggal itu bertumpuk dengan libur \"{$bertumpuk->keterangan}\" ({$this->rentang($bertumpuk->tanggal_mulai, $bertumpuk->tanggal_selesai)}). Hapus libur itu terlebih dahulu jika ingin mengubahnya.");
             }
 
             return $kelas->libur()->create([

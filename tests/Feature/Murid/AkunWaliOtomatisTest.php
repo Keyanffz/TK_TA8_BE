@@ -45,7 +45,7 @@ it('membuat akun wali dengan username NIS dan password kode kartu akun saat Kepa
 
     $response = $this->actingAs($this->kepsek)->patchJson("/api/v1/murid/{$id}/nis", ['nis' => 'ta 2026 0001'])
         ->assertOk()
-        ->assertJsonPath('message', 'NIS TA20260001 tersimpan untuk Raka Aditya Pratama. Akun wali dibuat dengan username TA20260001; kartu akunnya bisa diunduh.')
+        ->assertJsonPath('message', 'NIS TA20260001 tersimpan untuk Raka Aditya Pratama. Akun wali dibuat dengan username TA20260001; kartu akunnya dapat diunduh.')
         ->assertJsonPath('data.nis', 'TA20260001')
         ->assertJsonPath('data.wali.0.nama', 'Wali Raka')
         ->assertJsonPath('data.wali.0.email', null)

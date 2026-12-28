@@ -98,7 +98,7 @@ class MuridService
             $murid = Murid::query()->lockForUpdate()->findOrFail($murid->id);
 
             if ($murid->tagihan()->exists() || $murid->rapor()->exists() || $murid->absensiMurid()->exists() || $murid->pendaftaran()->exists()) {
-                throw new BusinessRuleException("{$murid->nama_lengkap} sudah punya tagihan, rapor, absensi, atau data PPDB sehingga tidak bisa dihapus. Ubah statusnya menjadi pindah atau keluar.");
+                throw new BusinessRuleException("{$murid->nama_lengkap} sudah memiliki tagihan, rapor, absensi, atau data PPDB sehingga tidak dapat dihapus. Ubah statusnya menjadi pindah atau keluar.");
             }
 
             $this->hapusData($murid, $penghapus);
@@ -170,7 +170,7 @@ class MuridService
             // Diperiksa paling akhir. Selama isian lain masih ditolak, ada tidaknya pesan ini bisa dipakai menebak NIK
             // terdaftar tanpa mengurangi jatah limiter `lengkapi-anak`.
             if (isset($anak['nik']) && Murid::withTrashed()->where('nik', $anak['nik'])->whereKeyNot($murid->id)->exists()) {
-                throw ValidationException::withMessages(['nik' => 'NIK ini tidak bisa disimpan. Periksa kembali nomornya di Kartu Keluarga atau hubungi sekolah.']);
+                throw ValidationException::withMessages(['nik' => 'NIK ini tidak dapat disimpan. Periksa kembali nomornya di Kartu Keluarga atau hubungi sekolah.']);
             }
 
             $murid->fill($anak)->save();

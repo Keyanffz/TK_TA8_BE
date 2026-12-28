@@ -100,7 +100,7 @@ it('menolak kenaikan yang melanggar aturan', function (Closure $permintaan) {
         'tahun_ajaran_tujuan_id' => $this->tujuan->id,
         'penempatan' => [['murid_id' => Murid::factory()->create()->id, 'kelas_tujuan_id' => $this->b1Baru->id, 'status' => 'naik']],
     ]],
-    'murid sudah punya kelas di tahun ajaran tujuan' => [function () {
+    'murid sudah memiliki kelas di tahun ajaran tujuan' => [function () {
         $this->a1Baru->murid()->attach($this->aisyah);
 
         return [
@@ -120,7 +120,7 @@ it('memvalidasi isian kenaikan kelas', function (array $penempatan, string $fiel
 })->with([
     'naik tanpa kelas tujuan' => [['status' => 'naik'], 'penempatan.0.kelas_tujuan_id'],
     'lulus dengan kelas tujuan' => [['status' => 'lulus', 'kelas_tujuan_id' => 1], 'penempatan.0.kelas_tujuan_id'],
-    'status keluar tidak dipakai di kenaikan' => [['status' => 'keluar'], 'penempatan.0.status'],
+    'status keluar tidak digunakan di kenaikan' => [['status' => 'keluar'], 'penempatan.0.status'],
 ]);
 
 /**

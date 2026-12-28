@@ -45,7 +45,7 @@ it('menandai tagihan belum bayar yang lewat jatuh tempo sebagai terlambat dan me
     expect($this->agustus->fresh()?->status)->toBe(StatusTagihan::Terlambat)
         ->and($this->oktober->fresh()?->status)->toBe(StatusTagihan::BelumBayar)
         ->and($this->diverifikasi->fresh()?->status)->toBe(StatusTagihan::MenungguVerifikasi);
-    Notification::assertSentTo($this->ibu->user, TagihanTerlambatNotification::class, fn ($notifikasi, $channels, $penerima) => $notifikasi->toDatabase($penerima)['pesan'] === 'Tagihan SPP Agustus 2026 untuk Aisyah sebesar Rp 150.000 sudah lewat jatuh tempo 10 Agustus. Mohon segera dibayar.');
+    Notification::assertSentTo($this->ibu->user, TagihanTerlambatNotification::class, fn ($notifikasi, $channels, $penerima) => $notifikasi->toDatabase($penerima)['pesan'] === 'Tagihan SPP Agustus 2026 untuk Aisyah sebesar Rp 150.000 sudah melewati jatuh tempo 10 Agustus. Mohon segera dibayar.');
     Notification::assertSentTimes(TagihanTerlambatNotification::class, 1);
 });
 
@@ -89,7 +89,7 @@ it('menyebut sisa yang belum dibayar saat tagihan yang sudah dicicil lewat jatuh
     $this->artisan('tagihan:tandai-terlambat')->assertSuccessful();
 
     expect($this->agustus->fresh()?->status)->toBe(StatusTagihan::Terlambat);
-    Notification::assertSentTo($this->ibu->user, TagihanTerlambatNotification::class, fn ($notifikasi, $channels, $penerima) => $notifikasi->toDatabase($penerima)['pesan'] === 'Tagihan SPP Agustus 2026 untuk Aisyah sebesar Rp 50.000 sudah lewat jatuh tempo 10 Agustus. Mohon segera dibayar.');
+    Notification::assertSentTo($this->ibu->user, TagihanTerlambatNotification::class, fn ($notifikasi, $channels, $penerima) => $notifikasi->toDatabase($penerima)['pesan'] === 'Tagihan SPP Agustus 2026 untuk Aisyah sebesar Rp 50.000 sudah melewati jatuh tempo 10 Agustus. Mohon segera dibayar.');
 });
 
 it('tidak menimpa tagihan yang dilunasi atau dibatalkan setelah daftar terlambat dibaca', function (StatusTagihan $status) {

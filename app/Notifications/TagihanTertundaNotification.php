@@ -27,7 +27,7 @@ class TagihanTertundaNotification extends NotifikasiDatabase
 
         return new self(
             $penyebab->periode->translatedFormat('F Y'),
-            "karena {$sebab}. Aktifkan tahun ajaran yang sesuai, lalu buat tagihannya lewat generate tagihan manual.",
+            "karena {$sebab}. Aktifkan tahun ajaran yang sesuai, lalu buat tagihannya melalui generate tagihan manual.",
             '/tahun-ajaran',
         );
     }
@@ -36,7 +36,7 @@ class TagihanTertundaNotification extends NotifikasiDatabase
     {
         return new self(
             $bulan->translatedFormat('F Y'),
-            'karena jadwal otomatis tanggal 1 terlewat. Buat tagihannya lewat generate tagihan manual.',
+            'karena jadwal otomatis tanggal 1 terlewat. Buat tagihannya melalui generate tagihan manual.',
             '/tagihan',
         );
     }
@@ -45,7 +45,7 @@ class TagihanTertundaNotification extends NotifikasiDatabase
     {
         return new self(
             $bulan->translatedFormat('F Y'),
-            'karena belum ada jenis tagihan bulanan yang aktif untuk murid di tahun ajaran ini. Periksa jenis tagihan dan penempatan kelas, lalu buat tagihannya lewat generate tagihan manual.',
+            'karena belum ada jenis tagihan bulanan yang aktif untuk murid di tahun ajaran ini. Periksa jenis tagihan dan penempatan kelas, lalu buat tagihannya melalui generate tagihan manual.',
             '/keuangan/jenis-tagihan',
         );
     }

@@ -106,7 +106,7 @@ class KeringananService
         if ($bentrok !== null) {
             $periode = $bentrok->berlaku_mulai->translatedFormat('j F Y').' s.d. '.($bentrok->berlaku_sampai?->translatedFormat('j F Y') ?? 'seterusnya');
 
-            throw new BusinessRuleException("Murid ini sudah punya keringanan untuk jenis tagihan yang sama pada periode {$periode}. Ubah atau hapus keringanan itu terlebih dahulu.");
+            throw new BusinessRuleException("Murid ini sudah memiliki keringanan untuk jenis tagihan yang sama pada periode {$periode}. Ubah atau hapus keringanan itu terlebih dahulu.");
         }
     }
 }

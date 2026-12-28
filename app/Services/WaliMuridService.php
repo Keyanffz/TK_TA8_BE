@@ -103,7 +103,7 @@ class WaliMuridService
     private function pastikanBisaDitambahkan(Murid $murid, WaliMurid $wali): void
     {
         if ($murid->status !== StatusMurid::Aktif) {
-            throw new BusinessRuleException("{$murid->nama_panggilan} tidak lagi berstatus aktif di sekolah sehingga tidak bisa ditambahkan. Hubungi pihak sekolah.");
+            throw new BusinessRuleException("{$murid->nama_panggilan} tidak lagi berstatus aktif di sekolah sehingga tidak dapat ditambahkan. Hubungi pihak sekolah.");
         }
         if ($murid->waliMurid()->whereKey($wali->id)->exists()) {
             throw new BusinessRuleException("{$murid->nama_panggilan} sudah tertaut ke akun Anda.");
@@ -149,7 +149,7 @@ class WaliMuridService
 
             activity('akun')->causedBy($pelaku)->performedOn($wali->user)->event('dinonaktifkan')
                 ->withProperties(['murid_id' => $murid->id, 'username' => $wali->user->username])
-                ->log("Menonaktifkan akun wali murid {$wali->user->username} yang belum dipakai dan melepasnya dari {$murid->nama_lengkap}");
+                ->log("Menonaktifkan akun wali murid {$wali->user->username} yang belum digunakan dan melepasnya dari {$murid->nama_lengkap}");
         });
 
         return $wali;
@@ -202,7 +202,7 @@ class WaliMuridService
         $acuan = $anak->firstWhere('nis', $wali->user->username) ?? $anak->first();
 
         if ($acuan === null) {
-            throw new BusinessRuleException("{$wali->user->name} bukan kontak utama anak mana pun, jadi password awalnya tidak bisa ditentukan. Jadikan wali ini kontak utama salah satu anak terlebih dahulu.");
+            throw new BusinessRuleException("{$wali->user->name} bukan kontak utama anak mana pun sehingga password awalnya tidak dapat ditentukan. Jadikan wali ini kontak utama salah satu anak terlebih dahulu.");
         }
 
         DB::transaction(function () use ($wali, $acuan): void {
@@ -235,7 +235,7 @@ class WaliMuridService
         $statusLama = $wali->user->status;
 
         if (! in_array($statusLama, [StatusAkun::Aktif, StatusAkun::Nonaktif], true)) {
-            throw new BusinessRuleException("Status akun wali murid ini ({$statusLama->label()}) tidak bisa diubah menjadi {$statusBaru->label()}.");
+            throw new BusinessRuleException("Status akun wali murid ini ({$statusLama->label()}) tidak dapat diubah menjadi {$statusBaru->label()}.");
         }
 
         DB::transaction(function () use ($wali, $statusBaru): void {

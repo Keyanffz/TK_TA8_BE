@@ -62,7 +62,7 @@ it('menolak email atau password yang salah tanpa membedakan penyebabnya', functi
 })->with([
     'password salah' => [fn (User $user) => ['email' => $user->email, 'password' => 'bukanpassword1']],
     'email tidak terdaftar' => [fn (User $user) => ['email' => 'tidak.ada@tkta8.test', 'password' => 'rahasia123']],
-    'akun wali murid yang punya email' => [fn (User $user) => ['email' => User::factory()->waliMurid()->create(['email' => 'dewi.lestari@wali.tkta8.test', 'password' => 'rahasia123'])->email, 'password' => 'rahasia123']],
+    'akun wali murid yang memiliki email' => [fn (User $user) => ['email' => User::factory()->waliMurid()->create(['email' => 'dewi.lestari@wali.tkta8.test', 'password' => 'rahasia123'])->email, 'password' => 'rahasia123']],
     'akun guru yang masih menyimpan password lama' => [fn (User $user) => ['email' => User::factory()->create(['password' => 'rahasia123'])->email, 'password' => 'rahasia123']],
     'akun guru tanpa password' => [fn (User $user) => ['email' => buatGuru()->user->email, 'password' => 'rahasia123']],
 ]);

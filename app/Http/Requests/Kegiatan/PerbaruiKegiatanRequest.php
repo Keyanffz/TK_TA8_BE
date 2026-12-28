@@ -33,8 +33,8 @@ class PerbaruiKegiatanRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'kelas_id.prohibited' => 'Kelas kegiatan tidak bisa diganti. Hapus kegiatan ini lalu catat ulang di kelas yang benar.',
-            'foto.prohibited' => 'Foto ditambahkan lewat POST /kegiatan/{id}/foto.',
+            'kelas_id.prohibited' => 'Kelas kegiatan tidak dapat diganti. Hapus kegiatan ini lalu catat ulang di kelas yang benar.',
+            'foto.prohibited' => 'Foto ditambahkan melalui POST /kegiatan/{id}/foto.',
         ];
     }
 }

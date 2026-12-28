@@ -76,7 +76,7 @@ it('mencatat kegiatan tanpa foto, dan Kepala Sekolah memakai profil gurunya seba
 it('menolak guru mencatat kegiatan untuk kelas yang tidak dia ampu', function () {
     $this->actingAs($this->buAini->user)->post('/api/v1/kegiatan', dataKegiatan($this->kelasA2->id))
         ->assertStatus(422)
-        ->assertJsonPath('errors.kelas_id.0', 'Anda hanya bisa mencatat kegiatan untuk kelas yang Anda ampu.');
+        ->assertJsonPath('errors.kelas_id.0', 'Anda hanya dapat mencatat kegiatan untuk kelas yang Anda ampu.');
 
     expect(Storage::disk('local')->allFiles())->toBe([]);
 });
@@ -199,7 +199,7 @@ it('menolak foto yang melewati batas 30 per kegiatan tanpa meninggalkan file', f
     $this->actingAs($this->buAini->user)->post("/api/v1/kegiatan/{$kegiatan->id}/foto", ['foto' => $foto])
         ->assertStatus(422)
         ->assertJsonPath('code', 'BUSINESS_RULE')
-        ->assertJsonPath('message', 'Satu kegiatan paling banyak berisi 30 foto. Kegiatan ini masih bisa ditambah 5 foto.');
+        ->assertJsonPath('message', 'Satu kegiatan paling banyak berisi 30 foto. Kegiatan ini masih dapat ditambah 5 foto.');
 
     expect(Storage::disk('local')->allFiles())->toBe([]);
 });

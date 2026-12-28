@@ -159,10 +159,10 @@ it('mengirim banner info sekolah ke beranda wali selama aktif dan belum lewat ma
         ['judul' => 'Pengambilan rapor', 'isi' => 'Rapor dibagikan Sabtu pukul 08.00.', 'nada' => 'penting', 'berlaku_sampai' => '2026-10-15'],
     ],
     'aktif tanpa batas' => [
-        ['aktif' => true, 'judul' => 'Seragam baru', 'isi' => 'Seragam batik dipakai tiap Kamis.', 'nada' => 'info', 'berlaku_sampai' => null],
-        ['judul' => 'Seragam baru', 'isi' => 'Seragam batik dipakai tiap Kamis.', 'nada' => 'info', 'berlaku_sampai' => null],
+        ['aktif' => true, 'judul' => 'Seragam baru', 'isi' => 'Seragam batik digunakan tiap Kamis.', 'nada' => 'info', 'berlaku_sampai' => null],
+        ['judul' => 'Seragam baru', 'isi' => 'Seragam batik digunakan tiap Kamis.', 'nada' => 'info', 'berlaku_sampai' => null],
     ],
-    'sudah lewat' => [['aktif' => true, 'judul' => 'Libur', 'isi' => 'Libur kemarin.', 'nada' => 'info', 'berlaku_sampai' => '2026-10-14'], null],
+    'sudah melalui' => [['aktif' => true, 'judul' => 'Libur', 'isi' => 'Libur kemarin.', 'nada' => 'info', 'berlaku_sampai' => '2026-10-14'], null],
     'tidak aktif' => [['aktif' => false, 'judul' => 'Libur', 'isi' => 'Libur.', 'nada' => 'peringatan', 'berlaku_sampai' => null], null],
 ]);
 

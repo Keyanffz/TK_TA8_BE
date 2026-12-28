@@ -43,7 +43,7 @@ it('menghapus gambar yang tidak dipakai dan lebih dari sehari, lalu mencatat jum
         ->assertSuccessful();
 
     Storage::disk('public')->assertMissing($this->batal);
-    Log::shouldHaveReceived('info')->once()->with('Gambar pengaturan yang tidak dipakai dihapus.', ['jumlah' => 1, 'path' => [$this->batal]]);
+    Log::shouldHaveReceived('info')->once()->with('Gambar pengaturan yang tidak digunakan dihapus.', ['jumlah' => 1, 'path' => [$this->batal]]);
 });
 
 it('tidak menghapus gambar yang dipakai logo, hero, atau fasilitas walau sudah lama', function () {

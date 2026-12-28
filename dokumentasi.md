@@ -56,6 +56,7 @@ REST API untuk sistem informasi TK Tarbiyatul Athfal 8. Dipakai oleh frontend Ne
 | Token aplikasi mobile bertahan 30 hari tanpa dipakai (branch `be/token-mobile-30-hari`) | Selesai, disetujui pemilik repo; di-merge (PR #44) |
 | Push ke aplikasi mobile lewat FCM (branch `be/push-fcm`) | Selesai, menunggu review; test SQLite, Pint, PHPStan, `check:slop`; pengiriman ke Firebase sungguhan belum diuji |
 | Push untuk guru dan Kepala Sekolah, `PUT /perangkat` (`main`, belum commit) | Selesai, menunggu review; test SQLite, Pint, PHPStan, `check:slop`, ekspor `api.json`, pendaftaran HP dari aplikasi di emulator; pengiriman ke Firebase sungguhan belum diuji |
+| Bahasa formal di semua pesan API, notifikasi, kartu akun, dan petunjuk Excel (branch `be/bahasa-formal`) | Selesai, menunggu review; hanya kalimatnya yang berubah, tanpa perubahan kode, kontrak, atau migration; test SQLite, Pint, PHPStan, `check:slop` |
 
 Endpoint yang sudah ada (prefix `/api/v1`):
 

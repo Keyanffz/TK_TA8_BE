@@ -73,7 +73,7 @@ it('memvalidasi isian murid', function (array $data, string $field) {
     'nama lengkap kosong' => [['nama_lengkap' => ''], 'nama_lengkap'],
     'jenis kelamin asing' => [['jenis_kelamin' => 'X'], 'jenis_kelamin'],
     'tanggal lahir di masa depan' => [['tanggal_lahir' => '2099-01-01'], 'tanggal_lahir'],
-    'NISN sudah dipakai' => [['nisn' => '0221234567'], 'nisn'],
+    'NISN sudah digunakan' => [['nisn' => '0221234567'], 'nisn'],
     'NIK bukan 16 digit' => [['nik' => '3374'], 'nik'],
     'status diisi saat menambah' => [['status' => 'lulus'], 'status'],
     'foto bukan gambar' => [['foto' => 'bukan-file'], 'foto'],

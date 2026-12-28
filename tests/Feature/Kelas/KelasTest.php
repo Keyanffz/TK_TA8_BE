@@ -124,7 +124,7 @@ it('memvalidasi isian kelas', function (Closure $data, string $field) {
         ->assertStatus(422)
         ->assertJsonValidationErrors([$field]);
 })->with([
-    'nama sudah dipakai di tahun ajaran yang sama' => [fn () => ['nama' => 'TK A1'], 'nama'],
+    'nama sudah digunakan di tahun ajaran yang sama' => [fn () => ['nama' => 'TK A1'], 'nama'],
     'tingkat tidak dikenal' => [fn () => ['tingkat' => 'C'], 'tingkat'],
     'wali kelas nonaktif' => [fn () => ['wali_kelas_id' => buatGuru(StatusAkun::Nonaktif)->id], 'wali_kelas_id'],
     'pendamping sama dengan wali kelas' => [fn () => ['wali_kelas_id' => $this->buSri->id, 'guru_pendamping_id' => $this->buSri->id], 'guru_pendamping_id'],

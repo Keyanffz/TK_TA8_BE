@@ -49,12 +49,12 @@ class KelasService
             $pindahTahunAjaran = (int) $data['tahun_ajaran_id'] !== $kelas->tahun_ajaran_id;
 
             if ($pindahTahunAjaran && $kelas->kelasMurid()->exists()) {
-                throw new BusinessRuleException("Kelas {$kelas->nama} sudah berisi murid sehingga tahun ajarannya tidak bisa diganti.");
+                throw new BusinessRuleException("Kelas {$kelas->nama} sudah berisi murid sehingga tahun ajarannya tidak dapat diganti.");
             }
 
             $jumlahMurid = $kelas->muridAktif()->count();
             if (isset($data['kapasitas']) && (int) $data['kapasitas'] < $jumlahMurid) {
-                throw new BusinessRuleException("Kapasitas tidak bisa kurang dari jumlah murid di kelas ini ({$jumlahMurid} murid).");
+                throw new BusinessRuleException("Kapasitas tidak dapat kurang dari jumlah murid di kelas ini ({$jumlahMurid} murid).");
             }
 
             $kelas->update($data);
@@ -69,7 +69,7 @@ class KelasService
     public function hapus(Kelas $kelas): void
     {
         if ($kelas->kelasMurid()->exists() || $kelas->kegiatan()->exists() || $kelas->rapor()->exists()) {
-            throw new BusinessRuleException("Kelas {$kelas->nama} sudah punya murid, kegiatan, atau rapor sehingga tidak bisa dihapus.");
+            throw new BusinessRuleException("Kelas {$kelas->nama} sudah memiliki murid, kegiatan, atau rapor sehingga tidak dapat dihapus.");
         }
 
         $kelas->delete();
@@ -111,7 +111,7 @@ class KelasService
         $penempatan = $kelas->kelasMurid()->with('murid')->where('murid_id', $muridId)->firstOrFail();
 
         if ($kelas->rapor()->where('murid_id', $muridId)->exists()) {
-            throw new BusinessRuleException("{$penempatan->murid->nama_lengkap} sudah punya rapor di {$kelas->nama} sehingga tidak bisa dikeluarkan dari kelas ini. Kalau murid keluar sekolah, ubah statusnya di data murid.");
+            throw new BusinessRuleException("{$penempatan->murid->nama_lengkap} sudah memiliki rapor di {$kelas->nama} sehingga tidak dapat dikeluarkan dari kelas ini. Jika murid keluar sekolah, ubah statusnya di data murid.");
         }
 
         $penempatan->delete();
@@ -127,7 +127,7 @@ class KelasService
         $tidakAktif = $murid->filter(fn (Murid $satu): bool => $satu->status !== StatusMurid::Aktif);
 
         if ($tidakAktif->isNotEmpty()) {
-            throw new BusinessRuleException('Hanya murid berstatus aktif yang bisa ditempatkan di kelas: '.$tidakAktif->pluck('nama_lengkap')->join(', ').'.');
+            throw new BusinessRuleException('Hanya murid berstatus aktif yang dapat ditempatkan di kelas: '.$tidakAktif->pluck('nama_lengkap')->join(', ').'.');
         }
     }
 
@@ -147,7 +147,7 @@ class KelasService
         if ($sudahPunyaKelas->isNotEmpty()) {
             $daftar = $sudahPunyaKelas->map(fn (KelasMurid $p): string => "{$p->murid->nama_lengkap} ({$p->kelas->nama})")->join(', ');
 
-            throw new BusinessRuleException("Murid berikut sudah punya kelas di tahun ajaran ini: {$daftar}.");
+            throw new BusinessRuleException("Murid berikut sudah memiliki kelas di tahun ajaran ini: {$daftar}.");
         }
     }
 
@@ -167,7 +167,7 @@ class KelasService
         $sisa = $kelas->kapasitas - $terisi;
 
         if ($jumlahBaru > $sisa) {
-            throw new BusinessRuleException("Kelas {$kelas->nama} hanya punya sisa {$sisa} tempat (kapasitas {$kelas->kapasitas}), sedangkan yang akan ditempatkan {$jumlahBaru} murid.");
+            throw new BusinessRuleException("Kelas {$kelas->nama} hanya memiliki sisa {$sisa} tempat (kapasitas {$kelas->kapasitas}), sedangkan yang akan ditempatkan {$jumlahBaru} murid.");
         }
     }
 }
